@@ -54,7 +54,7 @@
 \section{Introduction}
 Companies that sell online courses, software or real estate usually get more leads than their sales team can call on the same day. A lead is a person who has shown some interest, for example by filling in a form, chatting on the website or clicking an ad. Most leads never buy. If the team calls them in random order, it spends much of its time on people who were never going to convert.
 
-The LeadMan project builds a model that gives every new lead a score between 0 and 1, so the sales team can call the most promising leads first. The idea comes from LeadMan, a CRM application in which such a score could be shown next to each new lead. The project followed the course workflow: proposal, data documentation and cleaning, exploratory analysis, a preprocessing pipeline with a baseline, tuning of several algorithms, and model selection. The results come from three notebooks (\code{LeadMan\_EDA\_Preprocessing.ipynb}, \code{LeadMan\_Modeling.ipynb}, \code{LeadMan\_Final\_Model.ipynb}). A few additional checks and four figures made for this report come from two short scripts, \code{report\_checks.py} and \code{report\_figures.py}, which use only the training and validation data.
+The LeadMan project builds a model that gives every new lead a score between 0 and 1, so the sales team can call the most promising leads first. The idea and the name come from LeadMan, a CRM product of Black Wool, where I work part-time; in such a CRM, the score could be shown next to each new lead. The project followed the course workflow: proposal, data documentation and cleaning, exploratory analysis, a preprocessing pipeline with a baseline, tuning of several algorithms, and model selection. The results come from three notebooks (\code{LeadMan\_EDA\_Preprocessing.ipynb}, \code{LeadMan\_Modeling.ipynb}, \code{LeadMan\_Final\_Model.ipynb}). A few additional checks and four figures made for this report come from two short scripts, \code{report\_checks.py} and \code{report\_figures.py}, which use only the training and validation data.
 
 \section{Problem Statement}
 \textbf{Question.} At the moment a lead arrives, how likely is it to become a paying customer?
@@ -206,7 +206,7 @@ SVM (RBF) & 12 & $C = 1$, $\gamma = 0.03$ & 0.863 & 0.871 & 0.008 \\
 \end{tabularx}
 \end{table}
 
-\textbf{Tools and AI use.} Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib}, joblib and Jupyter \cite{jupyter}. Generative AI assistants (Claude, ChatGPT and Gemini) were used for background research, generating and debugging code, drafting and editing text, independent reviews of the report and the notebooks, and the slides and illustrations of the presentation; the phases are listed in the separate reflection report. All analysis decisions and results were reviewed and approved by the author, who is responsible for the content. The code, the notebooks and the run order are available at \url{https://github.com/aeg58/leadman-lead-scoring}.
+\textbf{Tools and AI use.} Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib}, joblib and Jupyter \cite{jupyter}. Generative AI assistants (Claude, ChatGPT and Gemini) were used for background research, generating, debugging and running code, drafting and editing text, independent reviews of the report and the notebooks, and the slides and illustrations of the presentation; the phases are listed in the separate reflection report. All analysis decisions and results were reviewed and approved by the author, who is responsible for the content. The code, the notebooks and the run order are available at \url{https://github.com/aeg58/leadman-lead-scoring}.
 
 % ---------------------------------------------------------------- 7
 \section{Results and Comparison}
@@ -346,7 +346,7 @@ Permutation importance shuffles one input column at a time on the validation set
 
 % ---------------------------------------------------------------- 8
 \section{Conclusion}\label{sec:concl}
-\textbf{Summary.} A random forest trained on ten inputs ranks held-out leads well: ROC-AUC 0.870 on the test set, with 84\% of converted leads reached by calling 48\% of the leads. The largest decisions were about the data rather than the algorithms: removing seven company columns and \code{Last Activity} lowered the cross-validated score but kept information about the outcome out of the model. Among the algorithms, the two ensembles could not be separated statistically, and random forest was kept for practical reasons.
+\textbf{Summary.} On the test set, a random forest trained on ten inputs reached a ROC-AUC of 0.870; at the 0.30 threshold it flagged 48\% of the leads for an early call, including 84\% of the converted leads. The largest decisions were about the data rather than the algorithms: removing seven company columns and \code{Last Activity} lowered the cross-validated score but reduced the risk of leakage, although the timing of some retained inputs remains uncertain. The two ensembles could not be separated statistically; random forest, chosen before the test set was opened, was kept because it trains in parallel and either model is acceptable.
 
 \textbf{Limitations.}
 \begin{itemize}
