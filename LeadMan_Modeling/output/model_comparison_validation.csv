@@ -1,0 +1,9 @@
+,accuracy,precision,recall,F1,ROC-AUC,CV ROC-AUC,fit time (s)
+Random forest,0.828,0.794,0.749,0.771,0.896,0.907,0.868
+Gradient boosting,0.823,0.777,0.757,0.767,0.896,0.907,1.504
+k-NN,0.82,0.811,0.693,0.747,0.886,0.891,0.034
+SVM (RBF),0.815,0.776,0.732,0.753,0.885,0.896,0.461
+Decision tree,0.818,0.759,0.773,0.766,0.884,0.896,0.038
+Logistic regression,0.811,0.775,0.717,0.745,0.884,0.897,0.038
+Logistic regression (default),0.81,0.774,0.717,0.744,0.884,,
+Majority-class baseline,0.615,0.0,0.0,0.0,0.5,,

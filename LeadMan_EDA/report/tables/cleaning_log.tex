@@ -1,0 +1,30 @@
+\footnotesize
+\begin{longtable}{p{0.6cm}p{3.1cm}p{3.0cm}p{5.2cm}p{2.6cm}}
+\caption{Cleaning and preprocessing log.}\label{tab:log}\\
+\toprule
+ID & Decision & Applies to & Reason & Effect \\
+\midrule
+\endfirsthead
+\toprule
+ID & Decision & Applies to & Reason & Effect \\
+\midrule
+\endhead
+D1 & Replace 'Select' with missing & 4 columns & Form placeholder for an untouched drop-down; it is not a real category & Missing rate of 'How did you hear…' rises to 78.5 \% \\ \midrule
+D2 & Drop identifiers & Prospect ID, Lead Number & Unique per row; no predictive meaning & --2 columns \\ \midrule
+D3 & Drop constant / near-constant columns & 14 columns & Dominant value $\geq$ 99 \% of answered rows (Country: 95.8 \% India and 26.6 \% missing) & --14 columns \\ \midrule
+D4 & Drop column with $>$ 70 \% missing & How did you hear about X Education & 78.5 \% missing after D1 & --1 column \\ \midrule
+D5 & Unify label spelling & Lead Source & 'google' and 'Google' are the same source & 21 $\rightarrow$ 20 raw labels \\ \midrule
+D6 & Recode Yes/No to 1/0 & Do Not Email, Free Interview Copy & Binary flags & No new columns \\ \midrule
+D7 & Stratified 70/15/15 split (seed 42) & all rows & Every target-related step must use training data only & 6,468 / 1,386 / 1,386 rows \\ \midrule
+D8 & Drop sales-added columns (leakage) & Tags, Lead Quality, Lead Profile, 4 $\times$ Asymmetrique & Filled in after contact; near-perfect separation of the target & --7 columns \\ \midrule
+D9 & Drop redundant column & Last Notable Activity & Near copy of Last Activity & --1 column \\ \midrule
+D10 & Median imputation (numeric) & TotalVisits, Page Views Per Visit & 1.5 \% missing in the same rows; skewed, so median not mean & fitted on train \\ \midrule
+D11 & Cap at 1st / 99th percentile & 3 numeric columns & Extreme values (max 251 visits) look like tracking errors; capping keeps the rows & fitted on train \\ \midrule
+D12 & Standard scaling & 3 numeric columns & Needed for distance- and gradient-based models (k-NN, SVM, logistic regression) & fitted on train \\ \midrule
+D13 & Missing category $\rightarrow$ 'Unknown' & 6 categorical columns & Missingness is informative (e.g. 13 \% vs 49 \% conversion for Occupation) & fitted on train \\ \midrule
+D13b & Missing-indicator column & TotalVisits / Page Views & Rows with no visit data convert at 75 \% (mostly Lead Add Form) & +1 column \\ \midrule
+D14 & One-hot encoding, rare ($<$ 1 \%) categories grouped & 6 categorical columns & Rare levels add noise and unstable columns & fitted on train \\ \midrule
+D15 & No resampling & target & 38.5 / 61.5 is a mild imbalance; use stratification, F1, ROC-AUC, class\_weight & — \\ \midrule
+\bottomrule
+\end{longtable}
+\normalsize

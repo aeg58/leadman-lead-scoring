@@ -1,0 +1,17 @@
+id,decision,applies to,reason,effect
+D1,Replace 'Select' with missing,4 columns,Form placeholder for an untouched drop-down; it is not a real category,Missing rate of 'How did you hear…' rises to 78.5 %
+D2,Drop identifiers,"Prospect ID, Lead Number",Unique per row; no predictive meaning,−2 columns
+D3,Drop constant / near-constant columns,14 columns,Dominant value ≥ 99 % of answered rows (Country: 95.8 % India and 26.6 % missing),−14 columns
+D4,Drop column with > 70 % missing,How did you hear about X Education,78.5 % missing after D1,−1 column
+D5,Unify label spelling,Lead Source,'google' and 'Google' are the same source,21 → 20 raw labels
+D6,Recode Yes/No to 1/0,"Do Not Email, Free Interview Copy",Binary flags,No new columns
+D7,Stratified 70/15/15 split (seed 42),all rows,Every target-related step must use training data only,"6,468 / 1,386 / 1,386 rows"
+D8,Drop sales-added columns (leakage),"Tags, Lead Quality, Lead Profile, 4 × Asymmetrique",Filled in after contact; near-perfect separation of the target,−7 columns
+D9,Drop redundant column,Last Notable Activity,Near copy of Last Activity,−1 column
+D10,Median imputation (numeric),"TotalVisits, Page Views Per Visit","1.5 % missing in the same rows; skewed, so median not mean",fitted on train
+D11,Cap at 1st / 99th percentile,3 numeric columns,Extreme values (max 251 visits) look like tracking errors; capping keeps the rows,fitted on train
+D12,Standard scaling,3 numeric columns,"Needed for distance- and gradient-based models (k-NN, SVM, logistic regression)",fitted on train
+D13,Missing category → 'Unknown',6 categorical columns,Missingness is informative (e.g. 13 % vs 49 % conversion for Occupation),fitted on train
+D13b,Missing-indicator column,TotalVisits / Page Views,Rows with no visit data convert at 75 % (mostly Lead Add Form),+1 column
+D14,"One-hot encoding, rare (< 1 %) categories grouped",6 categorical columns,Rare levels add noise and unstable columns,fitted on train
+D15,No resampling,target,"38.5 / 61.5 is a mild imbalance; use stratification, F1, ROC-AUC, class_weight",—

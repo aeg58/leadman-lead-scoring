@@ -1,0 +1,4 @@
+feature,median_converted,median_not_converted,Mann-Whitney p,rank-biserial r
+TotalVisits,3.0,3.0,0.022444495285835083,0.033592538087282575
+Total Time Spent on Website,823.0,181.0,5.006387346730974e-94,0.3013987845211876
+Page Views Per Visit,2.0,2.0,0.8095589099042517,-0.0035478650696805225

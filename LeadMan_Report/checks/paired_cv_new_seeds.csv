@@ -1,0 +1,5 @@
+split seed,comparison,mean ROC-AUC difference,RF better in (of 25),corrected p
+7,Random forest vs Gradient boosting,0.0011,15,0.3144
+7,Random forest vs Logistic regression,0.0115,25,0.0
+2026,Random forest vs Gradient boosting,0.0006,18,0.6068
+2026,Random forest vs Logistic regression,0.0116,25,0.0

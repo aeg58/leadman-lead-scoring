@@ -1,0 +1,25 @@
+# Dataset: download from Kaggle into data/ (license "Unknown", so it is not redistributed)
+data/*
+!data/README.md
+
+# Trained model (rebuilt by LeadMan_Final_Model.ipynb)
+*.joblib
+
+# Local only
+.venv/
+eski/
+Sunum_Gorselleri/
+LeadMan_Report/denetim_*/
+LeadMan_Group_Submission.pptx
+*.zip
+LeadMan_Report/checks_stdout.txt
+
+# Python / Jupyter / LaTeX / macOS
+__pycache__/
+.ipynb_checkpoints/
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+.DS_Store

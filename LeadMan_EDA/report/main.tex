@@ -1,0 +1,394 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.9]{helvet}
+\renewcommand{\ttdefault}{pcr}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\geometry{margin=2.2cm}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=2pt}
+\graphicspath{{../figures/}}
+\captionsetup{font=small,labelfont=bf}
+
+\definecolor{covercream}{HTML}{FFF3DF}
+\definecolor{softorange}{HTML}{E9B872}
+\definecolor{leadblue}{HTML}{2A78D6}
+
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=leadblue, citecolor=black}
+
+\begin{document}
+
+% ---------- Cover Page ----------
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+    \fill[covercream] (current page.south west) rectangle (current page.north east);
+    \fill[softorange!25] (current page.south west) rectangle ([xshift=2.8cm]current page.north west);
+    \draw[softorange, line width=1.2pt] ([yshift=-7.1cm]current page.north west) -- ([yshift=-7.1cm]current page.north east);
+    \draw[softorange, line width=1.2pt] ([yshift=5.0cm]current page.south west) -- ([yshift=5.0cm]current page.south east);
+\end{tikzpicture}
+
+\vspace*{1.6cm}
+\begin{center}
+    {\large Fatih Sultan Mehmet Vakıf University}\\[2pt]
+    {\normalsize Faculty of Engineering -- Software Engineering (English)}
+
+    \vspace{3.4cm}
+
+    {\Huge\textbf{LeadMan}}
+
+    \vspace{0.5cm}
+
+    {\Large\textbf{Dataset Selection, Exploratory Data Analysis\\[2pt] and Preprocessing}}
+
+    \vspace{0.35cm}
+
+    {\large Predicting lead conversion with machine learning}
+
+    \vspace{0.8cm}
+    \rule{0.72\textwidth}{0.5pt}
+
+    \vspace{1.2cm}
+
+    \textbf{Course:} SEN22325E Learning from Data
+
+    \vspace{0.3cm}
+
+    \textbf{Instructor:} Assist.\ Prof.\ Belaynesh Chekol
+
+    \vspace{0.3cm}
+
+    \textbf{Fall 2026}
+
+    \vspace{1.8cm}
+\end{center}
+
+\begin{flushleft}
+\hspace{2.1cm}\textbf{Prepared by (individual project):}
+
+\vspace{0.3cm}
+\hspace{2.1cm}Ali Erdem Gedik -- 2321051008
+\end{flushleft}
+
+\vfill
+\begin{flushleft}
+\hspace{2.1cm}October 2026
+\end{flushleft}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ====================================================================
+\section{Introduction}
+
+Companies that sell online courses, software or real estate usually get more leads than their sales team can call on the same day. A lead is a person who has shown some interest, for example by filling in a form, chatting on the website or clicking an ad. Most leads never buy. If the team calls them in random order, it spends a lot of time on people who were never going to convert.
+
+The goal of the LeadMan project is to build a model that gives every new lead a conversion probability, so the sales team can call the most promising leads first. This is a \textbf{binary classification} task. The target variable is \texttt{Converted} (1 = the lead became a paying customer, 0 = it did not). The idea comes from LeadMan, a CRM application used in practice, where such a score could be shown next to each new lead.
+
+This report covers the first stage of the project: choosing and documenting the dataset, checking its quality, exploring it with visualizations, and building a preprocessing pipeline. All numbers, tables and figures in this report are produced by the accompanying notebook \texttt{LeadMan\_EDA\_Preprocessing.ipynb}; nothing was typed in by hand.
+
+% ====================================================================
+\section{Dataset}
+
+\begin{table}[H]
+\centering
+\caption{Dataset documentation.}
+\small
+\begin{tabular}{p{3.2cm}p{11.8cm}}
+\toprule
+Name & Lead Scoring Dataset (X Education) \\
+Source & Kaggle, uploaded by Amrita Chatterjee \newline \url{https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset} \\
+Files & \texttt{Lead Scoring.csv} (2.37 MB), \texttt{Leads Data Dictionary.xlsx} \\
+Size & 9,240 rows (leads) $\times$ 37 columns \\
+Target & \texttt{Converted} (0/1), 38.5\% positive \\
+License & Listed as ``Unknown'' on Kaggle. Used here only for coursework and not redistributed. \\
+Personal data & No names, phone numbers or e-mail addresses. \texttt{Prospect ID} is a random hash and is dropped. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+X Education is an online education company. Visitors reach its website through search engines, ads and referrals. When they fill in a form or chat with the site, they become leads, and the sales team contacts them by phone or e-mail. The data dictionary that comes with the dataset describes every column. The columns can be grouped as follows:
+
+\begin{itemize}
+    \item \textbf{Identifiers:} \texttt{Prospect ID}, \texttt{Lead Number}.
+    \item \textbf{How the lead arrived:} \texttt{Lead Origin}, \texttt{Lead Source} and seven advertising-channel flags.
+    \item \textbf{What the lead did or said:} total visits, time on the website, pages per visit, last activity, occupation, specialization, city, country, consent flags.
+    \item \textbf{What the company added later:} \texttt{Tags}, \texttt{Lead Quality}, \texttt{Lead Profile} and four \texttt{Asymmetrique} index and score columns.
+\end{itemize}
+
+I chose this dataset because it matches the problem I want to solve, it is well above the course minimum of about 1,000 rows and 8 features, and it has realistic data problems. These problems make it a good dataset for practising preprocessing.
+
+% ====================================================================
+\section{Data Quality Audit}
+
+This section only looks at the structure of the data and not at its relationship with the target, so it was done on the full table.
+
+\subsection{The ``Select'' placeholder and missing values}
+
+In the website form, a drop-down that the visitor never touched is saved as the text \texttt{Select}. It looks like a category, but it means ``no answer''. Four columns contain it: \texttt{How did you hear about X Education} (5,043 rows), \texttt{Lead Profile} (4,146), \texttt{City} (2,249) and \texttt{Specialization} (1,942). After replacing it with a missing value, the picture changes a lot (Figure~\ref{fig:missing}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{fig01_missing_values.png}
+    \caption{Missing values per column. Orange is the part that was hidden behind the ``Select'' placeholder.}
+    \label{fig:missing}
+\end{figure}
+
+Without this step, \texttt{How did you hear about X Education} would look 24\% missing instead of 78.5\%, and a model would learn ``Select'' as if it were a real answer. In total, 13 columns are more than 25\% missing, so the way missing values are handled is an important decision (Section~\ref{sec:missing}).
+
+\subsection{Duplicates, constant columns and labels}
+
+There are no duplicated rows and no duplicated IDs, so no rows were removed.
+
+Five columns have only one value in all 9,240 rows (\texttt{Magazine}, \texttt{Receive More Updates About Our Courses}, \texttt{Update me on Supply Chain Content}, \texttt{Get updates on DM Content}, \texttt{I agree to pay the amount through cheque}). Seven more have fewer than 1\% of rows in the minority class; for example, \texttt{Do Not Call} has only two ``Yes'' rows. \texttt{What matters most to you in choosing a course} is 99.95\% ``Better Career Prospects'' among the answered rows. These 13 columns cannot help a model, so they were dropped. \texttt{Country} was also dropped: it is 26.6\% missing and 95.8\% India among the rest, so only about 3\% of leads have another country, spread over 37 values.
+
+In \texttt{Lead Source}, ``google'' and ``Google'' appear as two separate labels. They were merged.
+
+\subsection{Numeric columns and outliers}
+
+\begin{table}[H]
+\centering
+\caption{Numeric columns (full dataset). ``IQR outl.'' counts values outside $Q_1 - 1.5\,\text{IQR}$ and $Q_3 + 1.5\,\text{IQR}$.}
+\resizebox{\textwidth}{!}{\input{tables/numeric_summary.tex}}
+\end{table}
+
+\texttt{TotalVisits} has a maximum of 251 while its 99th percentile is 17, and \texttt{Page Views Per Visit} jumps from 9 to 55. These values look like bots or tracking errors. However, the 1.5$\times$IQR rule flags hundreds of rows, and most of them are simply very active visitors, which are exactly the people the model should notice. For this reason I did not delete any rows. Instead, the numeric columns are capped at the 1st and 99th percentiles, and these percentiles are learned from the training set only. \texttt{TotalVisits} and \texttt{Page Views Per Visit} are missing in the same 137 rows (1.5\%).
+
+% ====================================================================
+\section{Train, Validation and Test Split}
+
+Before looking at how any feature relates to \texttt{Converted}, the data was split into training (70\%), validation (15\%) and test (15\%) sets. The split is stratified on the target and uses a fixed random seed (42). From this point on, every plot and statistic that uses the target is computed on the \textbf{training set only}. If features or categories were chosen by looking at the full data, the test set would no longer be unseen and the final scores would be too optimistic.
+
+\begin{table}[H]
+\centering
+\caption{Stratified split.}
+\input{tables/split.tex}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{fig02_class_balance.png}
+    \caption{Class balance of the target (training set).}
+\end{figure}
+
+The classes are 61.5\% / 38.5\%. This is a mild imbalance, so no oversampling was applied. However, a model that always predicts ``not converted'' would already reach 61.5\% accuracy. For this reason F1 and ROC-AUC will be reported next to accuracy, and \texttt{class\_weight="balanced"} will be tried during tuning.
+
+% ====================================================================
+\section{Leakage Audit}
+
+Data leakage means that a model is trained with information that will not be available at the moment it has to make a prediction \cite{kaufman2012}. In this dataset, the data dictionary says that \texttt{Tags} show ``the current status of the lead'' and that \texttt{Lead Quality} is based on ``the data and intuition of the employee who has been assigned to the lead''. These columns are written by a salesperson \emph{after} contacting the lead. When a new lead arrives and needs a score, they are still empty.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{fig03_leakage_tags.png}
+    \caption{Conversion rate by tag (training set, tags with at least 30 leads).}
+    \label{fig:tags}
+\end{figure}
+
+Figure~\ref{fig:tags} shows the problem clearly. ``Will revert after reading the email'' converts 97\% of the time, and ``Closed by Horizzon'' and ``Lost to EINS'' almost 100\%. ``Ringing'', ``switched off'' and ``Already a student'' are close to 0\%. These tags describe the result of a phone call, so they cannot be used to predict it.
+
+\begin{table}[H]
+\centering
+\caption{Company-added columns (training set). The rates are the lowest and highest conversion rates among categories with at least 30 leads.}
+\input{tables/leakage.tex}
+\end{table}
+
+\texttt{Tags} has a Cramér's V of 0.80 with the target and \texttt{Lead Quality} 0.60, which is far above any feature the visitor provides (the best is 0.43, see Figure~\ref{fig:cramer}). \texttt{Lead Profile} (0.40) is at the same level as the best honest features, so the association alone does not prove leakage. It was still dropped, because the dictionary says the company assigns it and it is 74\% missing. The four \texttt{Asymmetrique} columns are scores assigned by the company, they are 45\% missing in the same rows, and the dictionary does not say when they are computed. As I cannot show that they exist at scoring time, they were removed as well. Section~\ref{sec:sanity} measures how much two of these columns would inflate the scores.
+
+\texttt{Last Notable Activity} overlaps strongly with \texttt{Last Activity} (Cramér's V = 0.69, and 63\% of rows hold the same value). All the other rows contain ``Modified'', a generic system value. For this reason only \texttt{Last Activity} was kept. One doubt remains: some values of \texttt{Last Activity}, such as ``SMS Sent'' or ``Had a Phone Conversation'', may be actions of the sales team. The dictionary describes it as an activity ``performed by the customer'', so it was kept, but in the modelling stage the models will be trained with and without it.
+
+After these steps, 11 of the 36 input columns remain: 3 numeric (\texttt{TotalVisits}, \texttt{Total Time Spent on Website}, \texttt{Page Views Per Visit}), 2 binary (\texttt{Do Not Email}, \texttt{Free Interview Copy}) and 6 categorical (\texttt{Lead Origin}, \texttt{Lead Source}, \texttt{Last Activity}, \texttt{Specialization}, \texttt{Occupation}, \texttt{City}).
+
+% ====================================================================
+\section{Exploratory Data Analysis}
+
+\subsection{Numeric features}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig04_numeric_distributions.png}
+    \caption{Distributions of the numeric features by outcome (training set). The x-axis is capped for readability.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Comparison of converted and non-converted leads (training set). The Mann--Whitney U test was used because the distributions are skewed and not normal.}
+\input{tables/numeric_tests.tex}
+\end{table}
+
+Time on the website is the clearest numeric signal. Converted leads spent a median of 823 seconds (about 14 minutes) on the site, non-converted leads 181 seconds (about 3 minutes). The effect size is moderate ($r \approx 0.30$). The number of visits hardly differs between the two groups ($r \approx 0.03$; the small $p$-value is only due to the large sample), and pages per visit do not differ at all.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{fig05_time_boxplot.png}
+    \caption{Time on the website by outcome (training set).}
+\end{figure}
+
+A large group of leads has exactly zero seconds on the website. Table~\ref{tab:zero} shows that for these leads the outcome depends almost only on the origin: 93\% of zero-time Lead Add Form leads convert, but only 24\% of zero-time API leads. So a value of zero means ``did not use the website'', not ``not interested''. Tree-based models can learn this interaction by themselves. For logistic regression, an extra \texttt{no\_website\_visit} flag may be added in the modelling stage.
+
+\begin{table}[H]
+\centering
+\caption{Conversion rate for zero and non-zero website time, by Lead Origin (training set, groups with $n \geq 30$).}
+\label{tab:zero}
+\input{tables/zero_time.tex}
+\end{table}
+
+\subsection{Correlation}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{fig06_correlation_heatmap.png}
+    \caption{Spearman correlation between the numeric and binary features and the target (training set).}
+\end{figure}
+
+\texttt{TotalVisits} and \texttt{Page Views Per Visit} are strongly correlated ($\rho = 0.85$), and visits are also correlated with time on site ($\rho = 0.58$). This is not a problem for tree-based models, but it makes the individual coefficients of a logistic regression hard to interpret. Instead of dropping one of them by hand, regularised logistic regression (L1 and L2) will be tried in the modelling stage. \texttt{Do Not Email} has a small negative correlation with the target ($\rho = -0.14$), which makes sense because a lead who refuses e-mails is harder to reach.
+
+\subsection{Categorical features}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig07_conversion_by_category.png}
+    \caption{Conversion rate by category for four categorical features (training set, categories with at least 40 leads). The dashed line is the overall rate of 38.5\%. Grey bars are missing values.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Lead Origin:} Leads from the Lead Add Form convert at 93\%, far above landing-page (36\%) and API (32\%) leads. These people filled in a dedicated enquiry form, so they were already interested.
+    \item \textbf{Lead Source:} Reference (93\%) and Welingak Website (98\%) convert much more often than Google (40\%), Direct Traffic (32\%) or Olark Chat (25\%). Both of these sources feed the Lead Add Form, so they partly repeat the Lead Origin signal.
+    \item \textbf{Last Activity:} ``SMS Sent'' converts at 64\%, while ``Email Bounced'' (7\%) and ``Olark Chat Conversation'' (8\%) rarely convert.
+    \item \textbf{Occupation:} Working professionals convert at 93\%, unemployed leads at 44\% and students at 37\%. Leads who left this field empty convert at only 13\%.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{fig09_specialization.png}
+    \caption{Conversion rate by specialization (training set).}
+\end{figure}
+
+Specializations differ less than sources or origins (between about 32\% and 55\%). Healthcare, marketing and operations management are at the top, and e-commerce and retail are at the bottom. The missing group is again clearly lower.
+
+\subsection{Missing values carry information}
+\label{sec:missing}
+
+\begin{table}[H]
+\centering
+\caption{Conversion rate of rows with and without a missing value (training set).}
+\input{tables/missingness.tex}
+\end{table}
+
+For \texttt{Occupation}, \texttt{Specialization} and \texttt{City}, leads with a missing value convert less often than leads who answered. A visitor who skips the form fields is probably less committed. If these gaps were filled with the most frequent value (for occupation, ``Unemployed''), this signal would be lost and thousands of leads would get a wrong label. For this reason, missing categorical values are replaced by a separate ``Unknown'' category.
+
+The opposite happens for the visit data: the 1.6\% of training-set leads without visit data convert at 75\%, because most of them came through the Lead Add Form or Lead Import and never passed through the website tracker. A 0/1 missing-indicator column is therefore added before the median is filled in.
+
+\subsection{Which features carry the most information?}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{fig08_cramers_v.png}
+    \caption{Cramér's V between each categorical or binary feature and the target (training set). Blue: kept features. Orange: dropped company-added columns.}
+    \label{fig:cramer}
+\end{figure}
+
+Among the features that a model is allowed to use, \texttt{Occupation} (0.43), \texttt{Last Activity} (0.42), \texttt{Lead Source} (0.35) and \texttt{Lead Origin} (0.33) have the strongest association with the target. \texttt{City} and the \texttt{Free Interview Copy} flag carry very little information. They are kept for now and will be judged by the models and by feature importance in the next stage.
+
+% ====================================================================
+\section{Preprocessing Pipeline}
+
+All steps that learn something from the data are placed in one scikit-learn \texttt{Pipeline} \cite{sklearn} and are \textbf{fitted on the training set only}. The validation and test sets are only transformed. This prevents leakage from the preprocessing itself, which is the same idea as in the Week~2 lecture example \cite{chekol2026}.
+
+\begin{table}[H]
+\centering
+\caption{Preprocessing steps by feature type.}
+\small
+\begin{tabular}{p{3.4cm}p{11.6cm}}
+\toprule
+Feature type & Steps \\
+\midrule
+Numeric (3) & median imputation $\rightarrow$ capping at the 1st/99th percentile of the training data $\rightarrow$ standard scaling \\
+Missing flag (1) & 0/1 column: was the visit data missing? \\
+Binary (2) & already 0/1, passed through \\
+Categorical (6) & missing $\rightarrow$ ``Unknown'' $\rightarrow$ one-hot encoding. Categories with less than 1\% of the training rows are merged into one ``infrequent'' column; categories never seen in training are ignored. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Outlier caps learned from the training set.}
+\input{tables/caps.tex}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{One-hot encoding after grouping rare categories.}
+\input{tables/encoding.tex}
+\end{table}
+
+After preprocessing there are no missing values, the numeric columns have a mean of 0 and a standard deviation of 1 on the training set (and values close to, but not exactly, 0 and 1 on the validation and test sets, as expected), and rare categories are merged. For example, \texttt{Lead Source} goes from 16 labels in the training data to 8 columns. The processed train, validation and test sets are saved as CSV files so that the modelling stage starts from exactly the same data.
+
+\subsection{Sanity check on the validation set}
+\label{sec:sanity}
+
+This is not the modelling stage. The aim is only to check that the pipeline works end to end and to measure the effect of the leakage decision. The test set was not used.
+
+\begin{table}[H]
+\centering
+\caption{Validation scores of a majority-class baseline, a default logistic regression on the cleaned features, and the same model with \texttt{Tags} and \texttt{Lead Quality} added back.}
+\input{tables/sanity.tex}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{fig10_sanity_check.png}
+    \caption{Validation scores of the three set-ups.}
+\end{figure}
+
+The baseline has an F1 score of 0, because it never predicts ``converted''. This shows why accuracy alone is not enough. A default logistic regression on the cleaned features reaches a ROC-AUC of 0.88, so the visitor's own data contains a real signal. With the two sales-team columns added back, the ROC-AUC rises to 0.98. This is not a better model; it is a model that reads the salesperson's notes. It would look excellent in the notebook and then fail on new leads, because for them these notes do not exist yet. This result supports the decision to remove them.
+
+% ====================================================================
+\section{Cleaning Log}
+
+Table~\ref{tab:log} lists every decision in the order it was applied.
+
+\input{tables/cleaning_log.tex}
+
+% ====================================================================
+\section{Conclusion and Next Steps}
+
+The raw file hides a lot of missing data behind the ``Select'' placeholder. After fixing it, 13 columns are more than 25\% missing. Fourteen columns with (almost) no information, two identifiers and one column that is 78.5\% empty were removed. Seven columns that the sales team fills in after contacting the lead were also removed, because they predict the outcome almost perfectly and would make any model look much better than it is. The validation check showed the size of this effect (ROC-AUC 0.88 without them, 0.98 with two of them).
+
+Among the remaining features, occupation, last activity, lead source, lead origin and time on the website carry the most information. Missing answers are informative, so they are kept as an ``Unknown'' category, and missing visit data has its own indicator column. The target is mildly imbalanced (38.5\% converted), so F1 and ROC-AUC will be reported next to accuracy.
+
+\textbf{Limitations.} The license of the dataset is not stated on Kaggle. The data comes from one Indian education company, so patterns such as which sources convert will not transfer directly to other markets, even though the method does. The timing of \texttt{Last Activity} is not documented. There are no personal identifiers in the data, but if the model is later used on real CRM data, personal fields must be anonymised and the model should be checked for bias, for example against leads from smaller cities.
+
+\textbf{Next steps.} In the modelling stage, at least three algorithms (logistic regression, random forest, gradient boosting, and k-NN or SVM) will be trained on the same pipeline. They will be tuned with cross-validation on the training set and compared on the validation set using accuracy, precision, recall, F1, ROC-AUC and confusion matrices. The test set will be used only once, for the final chosen model.
+
+% ====================================================================
+\begin{thebibliography}{9}
+\small
+\bibitem{kaggle} Chatterjee, A. (2020). \emph{Lead Scoring Dataset} [Data set]. Kaggle. \url{https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset}
+\bibitem{alpaydin} Alpaydın, E. (2020). \emph{Introduction to Machine Learning} (4th ed.). MIT Press.
+\bibitem{kaufman2012} Kaufman, S., Rosset, S., Perlich, C., \& Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. \emph{ACM Transactions on Knowledge Discovery from Data, 6}(4), 1--21.
+\bibitem{sklearn} Pedregosa, F. et al. (2011). Scikit-learn: Machine learning in Python. \emph{Journal of Machine Learning Research, 12}, 2825--2830.
+\bibitem{pandas} McKinney, W. (2010). Data structures for statistical computing in Python. \emph{Proceedings of the 9th Python in Science Conference}, 56--61.
+\bibitem{scipy} Virtanen, P. et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. \emph{Nature Methods, 17}, 261--272.
+\bibitem{mpl} Hunter, J. D. (2007). Matplotlib: A 2D graphics environment. \emph{Computing in Science \& Engineering, 9}(3), 90--95.
+\bibitem{chekol2026} Chekol, B. (2026). \emph{Week 2: Introduction to Machine Learning and Data Science} [Lecture slides]. SEN22325E Learning from Data, Fatih Sultan Mehmet Vakıf University.
+\end{thebibliography}
+
+\end{document}

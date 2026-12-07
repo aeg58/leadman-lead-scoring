@@ -1,0 +1,8 @@
+group,leads,converted %,called %,recall %
+Unemployed,833,44.5,54.7,84.1
+Unknown (skipped),418,15.8,22.0,74.2
+Working Professional,96,86.5,100.0,100.0
+Student,33,30.3,27.3,60.0
+Other,3,66.7,100.0,
+Housewife,2,100.0,100.0,
+Businessman,1,0.0,100.0,

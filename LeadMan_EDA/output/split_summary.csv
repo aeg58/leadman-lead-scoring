@@ -1,0 +1,4 @@
+,rows,share_%,conversion_rate_%
+train,6468,70.0,38.54
+validation,1386,15.0,38.53
+test,1386,15.0,38.53

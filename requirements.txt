@@ -1,0 +1,11 @@
+# Python 3.12 (tested with 3.12.13 on macOS)
+pandas==3.0.5
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+openpyxl==3.1.5
+joblib==1.6.0
+notebook==7.6.5
+ipykernel==7.4.0
+nbconvert==7.17.2

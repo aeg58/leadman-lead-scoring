@@ -1,0 +1,4 @@
+,accuracy,F1,ROC-AUC
+Majority-class baseline,0.615,0.0,0.5
+Logistic regression (clean features),0.81,0.744,0.884
+Logistic regression + Tags & Lead Quality (leaky),0.934,0.913,0.979

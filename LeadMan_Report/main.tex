@@ -1,0 +1,407 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{2em}
+\graphicspath{{fig/}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- title
+\begin{titlepage}
+\centering
+{\large Fatih Sultan Mehmet Vakıf University\par}
+{\normalsize Faculty of Engineering -- Software Engineering (English)\par}
+\vspace{3.2cm}
+{\Huge\bfseries LeadMan\par}
+\vspace{0.6cm}
+{\LARGE Predicting Lead Conversion with Machine Learning\par}
+\vspace{0.4cm}
+{\large Final Project Report (draft for review)\par}
+\vspace{2.6cm}
+{\large Course: SEN22325E Learning from Data\par}
+{\large Instructor: Assist. Prof. Belaynesh Chekol\par}
+{\large Fall 2026\par}
+\vspace{2.4cm}
+{\large Prepared by (individual project):\par}
+{\large Ali Erdem Gedik -- 2321051008\par}
+\vfill
+{\large December 2026\par}
+\end{titlepage}
+
+\begin{abstract}
+\noindent Sales teams receive more leads than they can call quickly, and most leads never buy. Using the public X~Education lead scoring dataset (9,240 leads, 37 columns, 38.5\% converted), I built a model that ranks new leads so that the sales team can call the most promising ones first. Seven columns added by the company (some after contacting the lead, some at an undocumented time) and the column \code{Last Activity} were removed because they can leak the outcome. Six algorithms were tuned with 5-fold cross-validation inside one scikit-learn pipeline and compared on a validation set with five metrics. Random forest and gradient boosting showed no significant difference (corrected resampled $t$-test, $p = 0.615$); random forest was kept, and its decision threshold was set to 0.30 on the validation set. On the held-out test set, evaluated once, the model reaches a ROC-AUC of 0.870 (95\% bootstrap interval 0.850--0.889) and finds 84\% of the converted leads while calling 48\% of all leads. The main limitation is that the data has no timestamps, so it cannot be shown that the website-activity totals contain only events from before the first contact.
+\end{abstract}
+\vspace{0.5em}
+\tableofcontents
+
+% ---------------------------------------------------------------- 1
+\section{Introduction}
+Companies that sell online courses, software or real estate usually get more leads than their sales team can call on the same day. A lead is a person who has shown some interest, for example by filling in a form, chatting on the website or clicking an ad. Most leads never buy. If the team calls them in random order, it spends much of its time on people who were never going to convert.
+
+The LeadMan project builds a model that gives every new lead a score between 0 and 1, so the sales team can call the most promising leads first. The idea comes from LeadMan, a CRM application in which such a score could be shown next to each new lead. The project followed the course workflow: proposal, data documentation and cleaning, exploratory analysis, a preprocessing pipeline with a baseline, tuning of several algorithms, and model selection. The results come from three notebooks (\code{LeadMan\_EDA\_Preprocessing.ipynb}, \code{LeadMan\_Modeling.ipynb}, \code{LeadMan\_Final\_Model.ipynb}). A few additional checks and three figures made for this report come from two short scripts, \code{report\_checks.py} and \code{report\_figures.py}, which use only the training and validation data.
+
+\section{Problem Statement}
+\textbf{Question.} At the moment a lead arrives, how likely is it to become a paying customer?
+
+\textbf{Task type.} Supervised binary classification. The target is \code{Converted} (1 = the lead converted into a paying customer, as described on the dataset page; 0 = it did not). The model's score is used to rank leads, and a threshold turns it into a ``call now / later'' decision.
+
+\textbf{Why it matters.} With a good ranking, the team reaches most buyers with a fraction of the calls. The main metric is therefore ROC-AUC, which measures ranking quality: it is the probability that a randomly chosen converted lead receives a higher score than a randomly chosen non-converted lead (ties count half) \cite{fawcett}. Accuracy alone is misleading here, because a model that predicts ``not converted'' for everyone is already 61.5\% accurate.
+
+\textbf{Constraint.} The model should only use information that exists when a new lead arrives. This rule drives the most important decisions in Section~\ref{sec:prep}; Section~\ref{sec:concl} discusses where it cannot be fully verified.
+
+% ---------------------------------------------------------------- 3
+\section{Dataset Description}
+\begin{table}[!htbp]
+\centering
+\caption{Dataset documentation.}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Name & Lead Scoring Dataset (X Education) \\
+Source & Kaggle, uploaded by Amrita Chatterjee \cite{dataset}; the page credits an UpGrad case study \\
+Files & \code{Lead Scoring.csv} (2.37 MB) and \code{Leads Data Dictionary.xlsx} \\
+Size & 9,240 rows (leads) $\times$ 37 columns (36 inputs and the target) \\
+Target & \code{Converted} (0/1), 38.5\% positive \\
+License & Listed as ``Unknown'' on the Kaggle page (checked on 7 December 2026). Used only for coursework; the data is not redistributed with the code. \\
+Personal data & No names, phone numbers or e-mail addresses. \code{Prospect ID} (a UUID) and \code{Lead Number} are identifiers and are dropped. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+X Education is an online education company. Visitors reach its website through search engines, ads and referrals; when they fill in a form or chat with the site, they become leads, and the sales team contacts them by phone or e-mail. The columns fall into four groups: identifiers; how the lead arrived (\code{Lead Origin}, \code{Lead Source}, advertising flags); what the lead did or said (visits, time on the website, pages per visit, occupation, specialization, city, consent flags); and what the company added (\code{Tags}, \code{Lead Quality}, \code{Lead Profile} and four \code{Asymmetrique} index and score columns). The dataset is well above the recommended minimum of about 1,000 rows and 8 features, and it contains realistic quality problems.
+
+% ---------------------------------------------------------------- 4
+\section{Data Cleaning and Preprocessing}\label{sec:prep}
+\subsection{Cleaning decisions}
+The full cleaning log (decisions D1--D15) is in the EDA report \cite{eda}; the decisions that matter most are summarised here. The structural checks below do not use the target and were done on the full table before the split; everything that uses the target was done on the training set only.
+
+\textbf{``Select'' means no answer.} An untouched drop-down in the web form is saved as the text \code{Select}. It looks like a category but means ``no answer''. After replacing it with a missing value, \code{How did you hear about X Education} is 78.5\% empty instead of 23.9\% (Figure~\ref{fig:missing}) and was dropped.
+
+\textbf{Duplicates, constant columns, labels.} There are no duplicated rows or IDs. Once the IDs are ignored, 1,281 rows repeat another row; they were kept as different leads that gave identical answers (312 of the 1,386 validation leads share all ten input values with a training lead). Two identifiers and 14 columns that carry almost no information were dropped: 13 whose dominant value covers at least 99\% of the answered rows (for example, \code{Do Not Call} has two ``Yes'' rows), and \code{Country}, which is 26.6\% missing and 95.8\% India among the rest, leaving only about 3\% of leads spread over 37 countries. The labels ``google''/``Google'' and ``youtubechannel''/``YouTube'' in \code{Lead Source} were merged.
+
+\textbf{Outliers.} \code{TotalVisits} reaches 251 while its 99th percentile is 17. The 1.5$\times$IQR rule flags hundreds of rows, most of which look like plausible very active visitors, so no rows were deleted; numeric columns are capped at the 1st and 99th percentiles learned from the training data.
+
+\textbf{Missing values carry information.} Leads who leave \code{Occupation} empty convert at 13\%, against 49\% for leads who answer. Missing categorical values therefore become their own \code{Unknown} category instead of being filled with the most frequent value. Leads without visit data convert at 75\% (83 of the 101 such training leads came through the Lead Add Form), so a missing-indicator column is added before the median is imputed.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{fig01_missing_values.png}
+\caption{Missing values per column (full table). Orange is the part hidden behind the ``Select'' placeholder.}
+\label{fig:missing}
+\end{figure}
+
+\subsection{Leakage audit}
+Data leakage means training a model with information that is not available when it has to make a prediction \cite{kaufman}. The data dictionary says that \code{Tags} show ``the current status of the lead'' and that \code{Lead Quality} indicates the quality of the lead ``based on the data and intuition the employee who has been assigned to the lead''. Both are written by the sales team after it starts working on the lead. Figure~\ref{fig:tags} shows the effect: ``Will revert after reading the email'' converts 97\% of the time, while ``Ringing'' is close to 0\%. These tags record the outcome of a phone call, so they cannot be used to predict it.
+
+The effect was measured on the final feature set: on the validation set, a default logistic regression reaches a ROC-AUC of 0.859, and 0.972 when \code{Tags} and \code{Lead Quality} are added back.\footnote{The EDA report measured 0.884 $\rightarrow$ 0.979 on an earlier feature set that still contained \code{Last Activity}.} The higher score would not hold for a new lead, because a new lead has no notes yet. The rule applied to the company columns was: \emph{a column that records an action or assessment of the company, or whose timing is not documented, is not used.} This removes \code{Tags}, \code{Lead Quality}, \code{Lead Profile} and the four \code{Asymmetrique} columns (assigned by the company at an undocumented time). \code{Last Notable Activity} was dropped because it largely repeats \code{Last Activity} (63\% identical values; the rest are a generic ``Modified'').
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.58\textwidth]{fig03_leakage_tags.png}
+\caption{Conversion rate by tag (training set, tags with at least 30 leads).}
+\label{fig:tags}
+\end{figure}
+
+\textbf{Last Activity.} The EDA report kept this column but flagged a doubt and promised to test it. The dictionary calls it the last activity ``performed by the customer'', but several values are actions of the company, such as \code{SMS Sent} (1,906 training leads, 64\% converted) and \code{Had a Phone Conversation} (78\%, 27 leads), and the column stores the latest event at export time, which can be after contact (Figure~\ref{fig:la}a). All six models were trained with and without it: removing it lowers cross-validated ROC-AUC by 0.026 to 0.033 (random forest: 0.907 $\rightarrow$ 0.880; Figure~\ref{fig:la}b). By the same rule it was removed from the final model.
+
+\textbf{Website totals.} \code{TotalVisits}, \code{Total Time Spent on Website} and \code{Page Views Per Visit} describe the visitor's own behaviour and were kept. Because the data has no timestamps, however, it cannot be shown that these totals stop at the first contact. This is the main limitation of the project (Section~\ref{sec:concl}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.52\textwidth}\includegraphics[width=\linewidth]{fig16_last_activity.png}\caption{Conversion rate by Last Activity (training set).}\end{subfigure}\hfill
+\begin{subfigure}{0.46\textwidth}\includegraphics[width=\linewidth]{fig17_last_activity_cost.png}\caption{Cross-validated ROC-AUC with and without it.}\end{subfigure}
+\caption{Why \code{Last Activity} was removed, and what it costs.}
+\label{fig:la}
+\end{figure}
+
+\subsection{Split and pipeline}
+Before any feature was related to the target, the data was split into training (70\%, 6,468 rows), validation (15\%, 1,386) and test (15\%, 1,386) sets, stratified on the target with seed 42; each part has a conversion rate of 38.5\%. The test set was not used for any decision: the final model was evaluated on it once, after the model and the threshold had been fixed.
+
+All steps that learn from data sit in one scikit-learn \code{Pipeline} \cite{sklearn} and are fitted on the training folds only (Table~\ref{tab:pipe}). The final feature set has 10 input columns; with the derived missing-indicator column they become 47 model features. The imbalance (61.5\% / 38.5\%) is mild, so no resampling was applied; the split and all cross-validation are stratified, F1 and ROC-AUC are reported next to accuracy, and \code{class\_weight="balanced"} was included in the logistic regression grid.
+
+\begin{table}[!htbp]
+\centering
+\caption{Preprocessing by feature type (all fitted on training data only).}
+\label{tab:pipe}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Feature type & Steps \\
+\midrule
+Numeric (3): \code{TotalVisits}, \code{Total Time Spent on Website}, \code{Page Views Per Visit} & median imputation $\rightarrow$ capping at the 1st/99th percentile $\rightarrow$ standard scaling \\
+Missing flag (1, derived) & 0/1 column: was the visit data missing? \\
+Binary (2): \code{Do Not Email}, \code{Free Interview Copy} & already 0/1, passed through \\
+Categorical (5): \code{Lead Origin}, \code{Lead Source}, \code{Specialization}, \code{Occupation}, \code{City} & missing $\rightarrow$ \code{Unknown} $\rightarrow$ one-hot encoding; categories below 1\% of training rows merged into one ``infrequent'' column \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------- 5
+\section{Exploratory Analysis and Visualization}
+The EDA report \cite{eda} contains ten figures and the statistical tests; this section keeps the findings that shaped the models. All plots use the training set.
+
+\textbf{Time on the website is the strongest numeric signal} (Figure~\ref{fig:eda}a). Converted leads spent a median of 823 seconds (about 14 minutes) on the site, non-converted leads 181 seconds (Mann--Whitney test \cite{mannwhitney}, $p = 5.0\times10^{-94}$, rank-biserial $r \approx 0.30$). The number of visits hardly differs ($r \approx 0.03$). A large group has a recorded time of zero: 93\% of zero-time Lead Add Form leads convert but only 24\% of zero-time API leads, so a zero means ``no recorded website use'' rather than ``not interested''. Tree-based models can learn this interaction by themselves; a linear model cannot without an explicit interaction term.
+
+\textbf{Correlation} (Figure~\ref{fig:eda}b). \code{TotalVisits} and \code{Page Views Per Visit} are strongly correlated (Spearman $\rho = 0.85$), and both correlate with time on the website ($\rho \approx 0.58$). Among the numeric and binary inputs only time on the website ($\rho = 0.26$) and \code{Do Not Email} ($\rho = -0.14$) relate to the target. Correlated inputs make individual logistic regression coefficients hard to interpret, so regularised logistic regression was used instead of dropping a column by hand; they also share importance in Section~\ref{sec:drivers}.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.42\textwidth}\includegraphics[width=\linewidth]{fig05_time_boxplot.png}\caption{Time on the website by outcome.}\end{subfigure}\hfill
+\begin{subfigure}{0.40\textwidth}\includegraphics[width=\linewidth]{fig06_correlation_heatmap.png}\caption{Spearman correlation of numeric and binary inputs.}\end{subfigure}
+\caption{Numeric inputs (training set).}
+\label{fig:eda}
+\end{figure}
+
+\textbf{Origin and occupation separate the classes} (Figure~\ref{fig:cat}). Lead Add Form leads convert at 93\%, landing-page leads at 36\%. Working professionals convert at 93\%, unemployed leads at 44\%, and leads who skip the field at 13\%. These two columns become the second and third most important inputs of the final model.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.84\textwidth]{fig23_conversion_origin_occupation.png}
+\caption{Conversion rate by lead origin and occupation (training set). Grey: occupation not answered.}
+\label{fig:cat}
+\end{figure}
+
+% ---------------------------------------------------------------- 6
+\section{Methods}
+\textbf{Algorithms.} Six classifiers from the course \cite{alpaydin,lecture} were trained on the same pipeline: logistic regression, $k$-nearest neighbours, a decision tree, random forest \cite{breiman}, gradient boosting \cite{friedman} and a support vector machine with an RBF kernel (its score is the decision function passed through a sigmoid). Two baselines were added: a majority-class model (always ``not converted'') and a logistic regression with default settings.
+
+\textbf{Tuning.} Each model was tuned by grid search with 5-fold stratified cross-validation on the training set, using ROC-AUC as the score (Table~\ref{tab:tuning}; the full grids are in Section~4 of the final notebook). All models used the same folds. Several optima lie at the edge of their grid ($k = 75$, forest depth 8, boosting with 250 trees and learning rate 0.05); wider grids were not searched.
+
+\textbf{Evaluation.} Models were compared on the validation set with accuracy, precision, recall, F1 (at threshold 0.5) and ROC-AUC. Because a difference of a few thousandths can be noise, the best model was compared with the runner-up and with logistic regression on 5$\times$5 repeated stratified cross-validation, using the corrected resampled $t$-test \cite{nadeau,bouckaert}, which accounts for the overlap between training folds. The decision threshold was chosen on the validation set. The chosen model was then refitted on training plus validation data (7,854 rows) and evaluated once on the test set, with a 95\% percentile bootstrap interval (2,000 resamples of the test leads, model fixed) for ROC-AUC \cite{efron}. Permutation importance \cite{breiman} (20 shuffles per column) was computed for the random forest fitted on the training set and evaluated on the validation set.
+
+\textbf{Changes from the proposal.} Only L2-regularised logistic regression was tuned (L1 was not tried), the \code{no\_website\_visit} flag mentioned in the EDA report was not added, the score is used as a 0--1 ranking score rather than a 0--100 probability, and ROC-AUC became the single main metric because the business use is ranking; F1 is still reported.
+
+\begin{table}[!htbp]
+\centering
+\caption{Grid search results (final feature set, 5-fold CV on the training set).}
+\label{tab:tuning}
+\small
+\begin{tabularx}{\textwidth}{@{}lrXrrr@{}}
+\toprule
+Model & Combos & Best hyperparameters & CV AUC & Train AUC & Gap \\
+\midrule
+Logistic regression & 14 & $C = 0.3$, no class weight & 0.869 & 0.873 & 0.004 \\
+$k$-NN & 20 & $k = 75$, Manhattan, uniform & 0.862 & 0.871 & 0.009 \\
+Decision tree & 40 & entropy, depth 7, min.\ 30 per leaf & 0.870 & 0.879 & 0.009 \\
+Random forest & 18 & 300 trees (fixed), depth 8, 30\% of features, min.\ 1 per leaf & 0.880 & 0.908 & 0.028 \\
+Gradient boosting & 12 & 250 trees, learning rate 0.05, depth 3 & 0.879 & 0.903 & 0.024 \\
+SVM (RBF) & 12 & $C = 1$, $\gamma = 0.03$ & 0.863 & 0.871 & 0.008 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Tools and AI use.} Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib}, joblib and Jupyter \cite{jupyter}. Generative AI assistants (ChatGPT, Gemini and Claude) were used for background research, help with code and wording, and illustrations in the presentation. All analysis decisions and results were reviewed and approved by the author, who is responsible for the content.
+
+% ---------------------------------------------------------------- 7
+\section{Results and Comparison}
+\subsection{Comparison on the validation set}
+Table~\ref{tab:val} and Figure~\ref{fig:cmp} compare all models. Every tuned model beats the majority-class baseline by a wide margin. The two ensembles have the same validation ROC-AUC to three decimals (gradient boosting 0.8712, random forest 0.8710), and at threshold 0.5 gradient boosting is slightly ahead on accuracy and F1. The decision tree and the SVM score below the untuned logistic regression on validation, and tuning changed logistic regression very little (0.8595 against 0.8594).
+
+\begin{table}[!htbp]
+\centering
+\caption{Validation set (1,386 leads), ordered by validation ROC-AUC. Threshold 0.5 for accuracy, precision, recall and F1.}
+\label{tab:val}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Model & Accuracy & Precision & Recall & F1 & ROC-AUC & CV ROC-AUC \\
+\midrule
+Gradient boosting & 0.802 & 0.768 & 0.695 & 0.730 & \textbf{0.871} & 0.879 \\
+\textbf{Random forest (chosen)} & 0.793 & 0.760 & 0.676 & 0.716 & \textbf{0.871} & \textbf{0.880} \\
+$k$-NN & 0.785 & 0.807 & 0.581 & 0.675 & 0.862 & 0.862 \\
+Logistic regression & 0.794 & 0.774 & 0.655 & 0.710 & 0.859 & 0.869 \\
+Decision tree & 0.786 & 0.739 & 0.689 & 0.713 & 0.857 & 0.870 \\
+SVM (RBF) & 0.791 & 0.775 & 0.646 & 0.705 & 0.853 & 0.863 \\
+\midrule
+Baseline: untuned logistic regression & 0.793 & 0.773 & 0.655 & 0.709 & 0.859 & -- \\
+Baseline: majority class & 0.615 & 0.000 & 0.000 & 0.000 & 0.500 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.64\textwidth]{fig22_model_comparison_final.png}
+\caption{Validation ROC-AUC (blue dots) and cross-validated ROC-AUC with one standard deviation (grey) for the six tuned models; the dashed line is the untuned logistic regression on validation.}
+\label{fig:cmp}
+\end{figure}
+
+\subsection{Is the best model really better?}
+\begin{table}[!htbp]
+\centering
+\caption{Paired comparison of random forest with two models (5-fold CV repeated 5 times on the training set; corrected resampled $t$-test).}
+\label{tab:paired}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Splits & Comparison & Mean AUC difference & RF better in & Corrected $p$ \\
+\midrule
+seed 42 (notebook) & RF vs gradient boosting & +0.0007 & 17 of 25 & 0.615 \\
+seed 42 (notebook) & RF vs logistic regression & +0.011 & 25 of 25 & $< 0.001$ \\
+seed 7 & RF vs gradient boosting & +0.0011 & 15 of 25 & 0.314 \\
+seed 7 & RF vs logistic regression & +0.012 & 25 of 25 & $< 0.001$ \\
+seed 2026 & RF vs gradient boosting & +0.0006 & 18 of 25 & 0.607 \\
+seed 2026 & RF vs logistic regression & +0.012 & 25 of 25 & $< 0.001$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+In the notebook run, the first of the five repeats used exactly the five folds that had selected the hyperparameters, which can favour the tuned models slightly. The comparison was therefore repeated on two new sets of 25 splits (seeds 7 and 2026). All three runs agree (Table~\ref{tab:paired}): there is no significant difference between random forest and gradient boosting, while random forest ranks leads better than logistic regression on every split. These are comparisons of fixed tuned configurations, not of the whole tuning procedures (which would require nested cross-validation), so they are best read as exploratory.
+
+\subsection{Overfitting, underfitting, training time and interpretability}
+\textbf{Overfitting.} The gap between training-fold and cross-validated ROC-AUC (Table~\ref{tab:tuning}) is below 0.01 for the four simpler models and 0.024--0.028 for the two ensembles. The ensembles fit the training data more closely but still have the best held-out scores, and the test result agrees with validation (Section~\ref{sec:test}), so the gap is moderate.
+
+\textbf{Underfitting.} Logistic regression, $k$-NN and the SVM reach a training ROC-AUC of only about 0.87, close to their cross-validated scores. They do not overfit, but they fit the data less well than the ensembles: a sign of bias, for example missing interactions such as zero website time combined with the lead origin.
+
+\textbf{Training time.} Fitting the final configurations on the 6,468 training leads (median of five runs on the author's laptop, \code{report\_checks.py}) took 0.04 s for logistic regression, 0.02 s for $k$-NN, 0.03 s for the decision tree, 0.35 s for random forest (trees built in parallel), 0.42 s for the SVM and 1.17 s for gradient boosting. Scoring the 1,386 validation leads took at most 0.16 s (SVM). All are small for a model that is retrained occasionally.
+
+\textbf{Interpretability.} Logistic regression and the depth-7 decision tree are the easiest to explain; random forest and gradient boosting need post-hoc tools such as permutation importance (Section~\ref{sec:drivers}).
+
+\textbf{Choice.} Random forest and gradient boosting cannot be separated with this data. Gradient boosting is nominally ahead on validation and is the less sensitive of the two to its hyperparameters (cross-validated ROC-AUC range across its grid 0.006, against 0.018 for random forest). Random forest was kept, as decided before the test set was opened, because it trains in parallel and either model is acceptable; switching after the test evaluation would have broken the rule that the test set is used once. Logistic regression would be easier to explain, but it ranks leads consistently worse (25 of 25 splits in every run).
+
+\subsection{Choosing the decision threshold}
+The default threshold of 0.5 has no business meaning. A lower threshold calls more leads and misses fewer buyers; a higher one wastes fewer calls. The threshold was chosen on the validation set (Table~\ref{tab:thr}, Figure~\ref{fig:thr}). At 0.30 the model has the highest F1 on the grid (0.761) and finds 85\% of the converted leads while calling 47.5\% of all leads. The leads added when moving from 0.35 to 0.30 convert at 48.9\% (43 of 88), above the 38.5\% average; those added below 0.30 convert at 36\% (9 of 25) and then 16.7\% (13 of 78). The band just below 0.30 is small, so 0.25 and 0.30 are practically equivalent, while below 0.25 the drop is clear. This is a heuristic: with a known call cost and sale value, or a fixed number of calls per day, the threshold should be derived from those instead. The threshold was chosen on the scores of the model trained on the training set and applied unchanged to the refitted model; on validation the mean score (0.383) matches the conversion rate (0.385), so the scale of the scores is stable.
+
+\begin{table}[!htbp]
+\centering
+\caption{Effect of the threshold on the validation set (random forest trained on the training set).}
+\label{tab:thr}
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Threshold & Leads called & Precision & Recall & F1 \\
+\midrule
+0.20 & 55.0\% & 0.625 & 0.891 & 0.735 \\
+0.25 & 49.4\% & 0.677 & 0.867 & 0.760 \\
+\textbf{0.30} & \textbf{47.5\%} & \textbf{0.689} & \textbf{0.850} & \textbf{0.761} \\
+0.35 & 41.2\% & 0.720 & 0.770 & 0.744 \\
+0.40 & 39.4\% & 0.731 & 0.747 & 0.739 \\
+0.45 & 36.3\% & 0.746 & 0.702 & 0.723 \\
+0.50 & 34.3\% & 0.760 & 0.676 & 0.716 \\
+0.55 & 32.7\% & 0.779 & 0.661 & 0.715 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.54\textwidth]{fig18b_threshold_choice.png}
+\caption{Recall, precision and share of leads called against the threshold (validation set).}
+\label{fig:thr}
+\end{figure}
+
+\subsection{Final result on the test set}\label{sec:test}
+With all decisions fixed, random forest was refitted on the training and validation data and scored once on the 1,386 test leads (Table~\ref{tab:test}, Figure~\ref{fig:test}). The test ROC-AUC of 0.870 (95\% bootstrap interval 0.850--0.889) is close to the validation value of 0.871, and recall and precision at 0.30 are also close (0.841 and 0.674 against 0.850 and 0.689), so the validation estimates held on unseen leads from the same export. At threshold 0.30 the team calls 48.1\% of the leads and reaches 84.1\% of the converted leads (449 of 534); 67 of every 100 calls reach a converted lead, against 38.5 when calling in random order. Calling only the top 20\% of leads already reaches 45.3\% of them. The average precision is 0.823 and the Brier score 0.138.
+
+\begin{table}[!htbp]
+\centering
+\caption{Test set, evaluated once. Validation figures at threshold 0.30 for comparison.}
+\label{tab:test}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Set and threshold & Accuracy & Precision & Recall & F1 & ROC-AUC & Leads called \\
+\midrule
+Validation, 0.30 & 0.794 & 0.689 & 0.850 & 0.761 & 0.871 & 47.5\% \\
+\textbf{Test, 0.30} & \textbf{0.782} & \textbf{0.674} & \textbf{0.841} & \textbf{0.748} & \textbf{0.870} & \textbf{48.1\%} \\
+Test, 0.50 (reference) & 0.807 & 0.779 & 0.699 & 0.736 & 0.870 & 34.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.36\textwidth}\includegraphics[width=\linewidth]{fig20_test_confusion_matrix.png}\caption{Confusion matrix at threshold 0.30: 635 true negatives, 217 false positives, 85 false negatives, 449 true positives.}\end{subfigure}\hfill
+\begin{subfigure}{0.44\textwidth}\includegraphics[width=\linewidth]{fig21_cumulative_gains_test.png}\caption{Cumulative gains against random calling.}\end{subfigure}
+\caption{Final model on the test set.}
+\label{fig:test}
+\end{figure}
+
+Accuracy at threshold 0.30 (0.782) is lower than at 0.5 (0.807) because the lower threshold accepts more false positives (217 against 106) in exchange for 76 more converted leads found. For the sales team a missed buyer is a lost opportunity, while a wasted call costs a few minutes, so this trade is intended.
+
+\subsection{What drives the score}\label{sec:drivers}
+Permutation importance shuffles one input column at a time on the validation set and measures the drop in ROC-AUC (Figure~\ref{fig:perm}). Time on the website is by far the most important input (drop 0.166), followed by occupation (0.081) and lead origin (0.033); every other column causes a drop below 0.01. Correlated inputs share their importance: visits and pages per visit ($\rho = 0.85$), and lead source, which overlaps with lead origin, look weak on their own partly for this reason. The drivers agree with the exploratory analysis, which makes the model easier to trust, but they also show how much the model depends on the website totals whose timing cannot be verified.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.58\textwidth]{fig19b_permutation_importance.png}
+\caption{Permutation importance of the random forest (final configuration, fitted on the training set) on the validation set; error bars show one standard deviation over 20 shuffles.}
+\label{fig:perm}
+\end{figure}
+
+% ---------------------------------------------------------------- 8
+\section{Conclusion}\label{sec:concl}
+\textbf{Summary.} A random forest trained on ten inputs ranks held-out leads well: ROC-AUC 0.870 on the test set, with 84\% of converted leads reached by calling 48\% of the leads. The largest decisions were about the data rather than the algorithms: removing seven company columns and \code{Last Activity} lowered the cross-validated score but kept information about the outcome out of the model. Among the algorithms, the two ensembles could not be separated statistically, and random forest was kept for practical reasons.
+
+\textbf{Limitations.}
+\begin{itemize}
+\item \emph{Feature timing.} The data has no timestamps, so the website totals (the model's strongest input) and the \code{Do Not Email} flag may include events after the first contact. The test result is therefore a retrospective estimate on one export; a deployment would need data recorded at the moment each lead arrives.
+\item One company in one period; the patterns need to be checked again before use elsewhere.
+\item The mean score matches the conversion rate on validation (0.383 against 0.385; Brier score 0.141), but calibration within score ranges was not checked, so a score of 0.30 should not be read as a 30\% chance.
+\item The 0.30 threshold is a heuristic on 1,386 validation leads, not a cost-based decision.
+\item The dataset license is listed as ``Unknown''; the data is used for coursework only.
+\end{itemize}
+
+\textbf{Ethical considerations.}
+\begin{itemize}
+\item \emph{Privacy:} the data contains no names or contact details, and the identifiers were dropped. If the model is applied to real CRM data, personal fields must be removed in the same way.
+\item \emph{Bias:} occupation is the second most important input, and leads who skip the occupation field are treated differently. On validation, the model finds 74\% of the converted leads among those who skipped the field (418 leads), against 84\% among unemployed leads (833). The score should only decide the order of calls, never exclude a lead, and such group results should be monitored.
+\item \emph{Consent:} leads who opted out of calls or e-mails should be removed before ranking, not scored.
+\end{itemize}
+
+\textbf{Future work.} Record features with timestamps and re-evaluate; calibrate the scores and set the threshold from call costs or capacity; compare the full tuning procedures with nested cross-validation; segment leads with $k$-means and PCA, as outlined in the first project presentation (7 October) but not carried out; and connect the score to the LeadMan CRM.
+
+% ---------------------------------------------------------------- refs
+{\small
+\begin{thebibliography}{99}
+\setlength{\itemsep}{1pt}
+\addcontentsline{toc}{section}{References}
+\bibitem{dataset} Chatterjee, A. (2020). \emph{Lead Scoring Dataset} [Data set]. Kaggle. \url{https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset}
+\bibitem{eda} Gedik, A. E. (2026). \emph{LeadMan: Dataset Selection, Exploratory Data Analysis and Preprocessing} [Course report, SEN22325E]. Fatih Sultan Mehmet Vakıf University.
+\bibitem{alpaydin} Alpaydın, E. (2020). \emph{Introduction to Machine Learning} (4th ed.). MIT Press.
+\bibitem{kaufman} Kaufman, S., Rosset, S., Perlich, C., \& Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. \emph{ACM Transactions on Knowledge Discovery from Data}, 6(4), 1--21.
+\bibitem{breiman} Breiman, L. (2001). Random forests. \emph{Machine Learning}, 45(1), 5--32.
+\bibitem{friedman} Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. \emph{The Annals of Statistics}, 29(5), 1189--1232.
+\bibitem{nadeau} Nadeau, C., \& Bengio, Y. (2003). Inference for the generalization error. \emph{Machine Learning}, 52(3), 239--281.
+\bibitem{bouckaert} Bouckaert, R. R., \& Frank, E. (2004). Evaluating the replicability of significance tests for comparing learning algorithms. In \emph{Advances in Knowledge Discovery and Data Mining (PAKDD 2004)}, 3--12. Springer.
+\bibitem{efron} Efron, B., \& Tibshirani, R. J. (1993). \emph{An Introduction to the Bootstrap}. Chapman \& Hall.
+\bibitem{mannwhitney} Mann, H. B., \& Whitney, D. R. (1947). On a test of whether one of two random variables is stochastically larger than the other. \emph{The Annals of Mathematical Statistics}, 18(1), 50--60.
+\bibitem{fawcett} Fawcett, T. (2006). An introduction to ROC analysis. \emph{Pattern Recognition Letters}, 27(8), 861--874.
+\bibitem{sklearn} Pedregosa, F. et al. (2011). Scikit-learn: Machine learning in Python. \emph{Journal of Machine Learning Research}, 12, 2825--2830.
+\bibitem{pandas} McKinney, W. (2010). Data structures for statistical computing in Python. \emph{Proceedings of the 9th Python in Science Conference}, 56--61.
+\bibitem{numpy} Harris, C. R. et al. (2020). Array programming with NumPy. \emph{Nature}, 585, 357--362.
+\bibitem{scipy} Virtanen, P. et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. \emph{Nature Methods}, 17, 261--272.
+\bibitem{matplotlib} Hunter, J. D. (2007). Matplotlib: A 2D graphics environment. \emph{Computing in Science \& Engineering}, 9(3), 90--95.
+\bibitem{jupyter} Kluyver, T. et al. (2016). Jupyter Notebooks: A publishing format for reproducible computational workflows. In \emph{Positioning and Power in Academic Publishing}, 87--90. IOS Press.
+\bibitem{lecture} Chekol, B. (2026). \emph{SEN22325E Learning from Data} [Lecture slides]. Fatih Sultan Mehmet Vakıf University.
+\end{thebibliography}
+}
+
+% ---------------------------------------------------------------- contribution
+\section*{Member Contribution}
+\addcontentsline{toc}{section}{Member Contribution}
+\begin{table}[H]
+\centering
+\caption{Contribution table. Individual project, approved by the instructor.}
+\begin{tabularx}{\textwidth}{@{}llXr@{}}
+\toprule
+Member & Student no. & Work & Share \\
+\midrule
+Ali Erdem Gedik & 2321051008 & All phases: problem definition and proposal, data collection and documentation, cleaning and preprocessing, exploratory analysis, model training and tuning, evaluation and model selection, report and presentation & 100\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

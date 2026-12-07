@@ -1,0 +1,7 @@
+,categories in train (incl. Unknown),one-hot columns after grouping
+Lead Origin,5,4
+Lead Source,16,8
+Last Activity,15,11
+Specialization,19,17
+Occupation,7,5
+City,7,7

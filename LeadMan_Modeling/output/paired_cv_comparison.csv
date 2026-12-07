@@ -1,0 +1,3 @@
+comparison,mean ROC-AUC difference,RF better in (of 25),corrected p-value
+Random forest vs Gradient boosting,0.0006627497626153201,17,0.614973596194389
+Random forest vs Logistic regression,0.011005524574951213,25,4.7073806101463325e-05
