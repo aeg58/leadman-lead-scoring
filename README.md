@@ -93,6 +93,8 @@ LeadMan_Reflection/       individual reflection report (LaTeX source and PDF)
 ## Tools and AI use
 
 Python with pandas, NumPy, scikit-learn, SciPy, Matplotlib, joblib and Jupyter.
-Generative AI assistants (ChatGPT, Gemini and Claude) were used for background research,
-help with code and wording, and illustrations in the presentation. All analysis decisions
+Generative AI assistants (Claude, ChatGPT and Gemini) were used for background research,
+generating and debugging code, drafting and editing text, independent reviews of the report and
+the notebooks, and the slides and illustrations of the presentation. The phases are listed in
+`LeadMan_Reflection/LeadMan_Reflection.pdf`. All analysis decisions
 and results were reviewed and approved by the author, who is responsible for the content.

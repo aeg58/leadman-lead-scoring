@@ -2,14 +2,16 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage[margin=2.2cm]{geometry}
+\usepackage[margin=2.0cm]{geometry}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{array}
 \usepackage{enumitem}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
-\setlist{itemsep=2pt,topsep=4pt}
+\setlist{itemsep=1pt,topsep=3pt}
 \newcommand{\code}[1]{\texttt{#1}}
 
 \begin{document}
@@ -42,32 +44,33 @@ LeadMan ranks the leads of an online education company so that the sales team ca
 
 \section{What I learned}
 \begin{itemize}
-\item \textbf{A very good score is a warning, not a success.} With the sales team's own notes (\code{Tags}, \code{Lead Quality}) a simple model reached a ROC-AUC of 0.972. These columns are written after the first call, so the model was reading the answer. Removing them, and \code{Last Activity}, lowered the score but made it honest. I learned to ask for every column \emph{when} it is known, not only \emph{how useful} it is.
-\item \textbf{The test set has to stay closed.} I split the data once into training, validation and test sets, made every choice with cross-validation and the validation set, and opened the test set only once. Because of this, the test result (0.870) can be trusted, and it agreed with validation (0.871).
-\item \textbf{Preprocessing belongs inside the pipeline.} Imputation, outlier caps, encoding and scaling are fitted on the training folds only. Before this project I would have cleaned the whole table first, which leaks information from the validation and test rows.
-\item \textbf{``Best'' must be tested.} Random forest and gradient boosting had the same validation ROC-AUC to three decimals, and the corrected resampled $t$-test found no significant difference. I learned that a small difference in a table is not a result, and that it is better to say ``they are tied'' than to invent a reason for a winner.
+\item \textbf{A very good score is a warning, not a success.} With the sales team's own notes (\code{Tags}, \code{Lead Quality}) a default logistic regression reached a validation ROC-AUC of 0.972, against 0.859 without them. The sales team fills in these columns after it starts working on a lead, so the model was partly reading the outcome. Removing them, and \code{Last Activity}, lowered the score but gave a more realistic estimate for a new lead. I learned to ask for every column \emph{when} it is known, not only \emph{how useful} it is.
+\item \textbf{The test set has to stay closed.} I split the data once into training, validation and test sets, made every choice with cross-validation and the validation set, and scored the test set only once, after the model and the threshold were fixed. The test result (0.870) agreed with validation (0.871).
+\item \textbf{Preprocessing belongs inside the pipeline.} Fixed recoding, such as turning the placeholder \code{Select} into a missing value, can be done before the split. Anything that is learned from the data (medians, outlier caps, categories, scaling) has to be fitted on the training folds only; otherwise information from the validation and test rows leaks into training.
+\item \textbf{``Best'' must be tested.} Random forest and gradient boosting had the same validation ROC-AUC (0.871), and the corrected resampled $t$-test found no significant difference ($p = 0.615$). I learned that a small difference in a table is not a result, and that it is better to say that the data cannot separate two models than to invent a reason for a winner.
 \item \textbf{A threshold is a business decision.} At 0.5 the model misses many buyers. Lowering the threshold to 0.30 means more calls but finds 84\% of the buyers. ROC-AUC measures the ranking; the threshold decides how the ranking is used.
-\item \textbf{Results should be reproducible.} At the end I ran every notebook again in a new environment, in a fixed order, and the final numbers came out the same. Fixed random seeds, a clear folder structure and a requirements file made this possible.
+\item \textbf{Results should be reproducible.} At the end every notebook was run again in a new environment, in a fixed order: the final results came out the same, and only the timings and a few first-round numbers (by at most 0.001) changed.
 \end{itemize}
 
 \section{Use of AI tools}
 I used three generative AI assistants: \textbf{Claude} (Anthropic, mainly through Claude Code), \textbf{ChatGPT} (OpenAI) and \textbf{Gemini} (Google). Table~\ref{tab:ai} lists the phases where they were used. All results in the report come from code that was run on the data; no number was taken from an AI answer.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering
 \caption{Where AI tools were used.}
 \label{tab:ai}
-\small
+\footnotesize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X@{}}
 \toprule
 Phase & Tool & How it was used \\
 \midrule
 Proposal and dataset research & Claude, ChatGPT & background reading on lead scoring and on the dataset, checking the dataset source and license \\
-EDA and preprocessing & Claude & help with writing and debugging the pandas and scikit-learn code, and with the wording of the EDA report \\
-Modelling and evaluation & Claude & help with the code for the pipeline, grid search, the statistical test, the threshold analysis and the figures \\
-Report & Claude & help with the LaTeX layout and the English wording \\
-Review & Claude, ChatGPT, Gemini & each assistant reviewed the draft report and the notebooks separately; I checked every comment against the code and the outputs before changing anything \\
+EDA and preprocessing & Claude & generating and debugging the pandas and scikit-learn code; drafting and editing the text of the EDA report \\
+Modelling and evaluation & Claude & generating and debugging the code for the pipeline, grid search, the statistical test, the threshold analysis and the figures \\
+Final report & Claude & drafting and editing the text, LaTeX layout \\
+Review & Claude, ChatGPT, Gemini & each assistant reviewed the report and the notebooks separately, and ChatGPT and Gemini also reviewed this reflection; every comment was checked against the code and the outputs before anything was changed, and several comments were rejected \\
 Presentation & Claude, ChatGPT, Gemini & slide layout and speaker notes (Claude); illustrations generated with ChatGPT and Gemini \\
+This reflection & Claude & first draft based on the project files; I revised and approved the final text \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -76,15 +79,15 @@ Presentation & Claude, ChatGPT, Gemini & slide layout and speaker notes (Claude)
 
 \section{Major findings}
 \begin{enumerate}
-\item \textbf{Data leakage was the biggest risk.} Columns filled in by the sales team after contact raised the validation ROC-AUC from 0.859 to 0.972; they were removed.
-\item \textbf{\code{Last Activity} was removed as well.} It often records the company's own actions (for example ``SMS Sent''); removing it lowered the cross-validated ROC-AUC of random forest from 0.907 to 0.880.
-\item \textbf{The two ensembles were tied.} Random forest was kept because it had been chosen before the test set was opened; gradient boosting would have been an equally good choice.
+\item \textbf{Data leakage was the biggest risk.} Columns filled in by the sales team raised the validation ROC-AUC of a default logistic regression from 0.859 to 0.972; they were removed.
+\item \textbf{\code{Last Activity} was removed as well.} It often records the company's own actions (for example ``SMS Sent''); removing it lowered the cross-validated ROC-AUC of the tuned random forest from 0.907 to 0.880.
+\item \textbf{The two ensembles could not be separated.} The difference was not significant ($p = 0.615$). Random forest was kept because it trains faster (0.35~s against 1.17~s) and had been chosen before the test set was scored; gradient boosting would have been an equally defensible choice.
 \item \textbf{Final result.} Test ROC-AUC 0.870 (95\% bootstrap interval 0.850--0.889); with threshold 0.30, calling 48\% of the leads reaches 84\% of the buyers.
 \item \textbf{What drives the score.} Time spent on the website is by far the strongest input, followed by occupation and lead origin.
-\item \textbf{Limits.} The data has no timestamps, so it cannot be proven that the website totals were recorded before the first contact. The model also finds fewer buyers among leads who skip the occupation field (74\% against 84\% for unemployed leads), so it should decide the order of calls, never exclude a lead.
+\item \textbf{Limits.} The data has no timestamps, so it cannot be proven that the website totals were recorded before the first contact. At threshold 0.30 the validation recall was 74\% for leads who skipped the occupation field (418 leads) against 84\% for unemployed leads (833), so the score should decide the order of calls, never exclude a lead.
 \end{enumerate}
 
 \section{What I would do differently}
-I would start the leakage audit on the first day instead of after the first models, ask for data with timestamps, and set the decision threshold from the real cost of a call rather than from the validation F1 score.
+The sales columns were removed already in the EDA, but \code{Last Activity} stayed in the first modelling round. Next time I would question the timing of every column during the EDA, ask for data with timestamps, and set the threshold from the real cost of a call rather than from the validation F1 score. Working alone on a project planned for a group, I also had to choose what to leave out: I spent the time on the leakage tests, the statistical comparison and the threshold, and the $k$-means and PCA segmentation planned in the first presentation was not carried out.
 
 \end{document}

@@ -2,7 +2,7 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage[margin=2.0cm]{geometry}
+\usepackage[margin=1.9cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -16,6 +16,7 @@
 \usepackage[hidelinks]{hyperref}
 \setlist{itemsep=2pt,topsep=4pt}
 \setlength{\emergencystretch}{2em}
+\renewcommand{\topfraction}{0.85}\renewcommand{\bottomfraction}{0.7}\renewcommand{\textfraction}{0.1}\renewcommand{\floatpagefraction}{0.75}\setcounter{totalnumber}{4}
 \graphicspath{{fig/}}
 \newcommand{\code}[1]{\texttt{#1}}
 
@@ -53,7 +54,7 @@
 \section{Introduction}
 Companies that sell online courses, software or real estate usually get more leads than their sales team can call on the same day. A lead is a person who has shown some interest, for example by filling in a form, chatting on the website or clicking an ad. Most leads never buy. If the team calls them in random order, it spends much of its time on people who were never going to convert.
 
-The LeadMan project builds a model that gives every new lead a score between 0 and 1, so the sales team can call the most promising leads first. The idea comes from LeadMan, a CRM application in which such a score could be shown next to each new lead. The project followed the course workflow: proposal, data documentation and cleaning, exploratory analysis, a preprocessing pipeline with a baseline, tuning of several algorithms, and model selection. The results come from three notebooks (\code{LeadMan\_EDA\_Preprocessing.ipynb}, \code{LeadMan\_Modeling.ipynb}, \code{LeadMan\_Final\_Model.ipynb}). A few additional checks and three figures made for this report come from two short scripts, \code{report\_checks.py} and \code{report\_figures.py}, which use only the training and validation data.
+The LeadMan project builds a model that gives every new lead a score between 0 and 1, so the sales team can call the most promising leads first. The idea comes from LeadMan, a CRM application in which such a score could be shown next to each new lead. The project followed the course workflow: proposal, data documentation and cleaning, exploratory analysis, a preprocessing pipeline with a baseline, tuning of several algorithms, and model selection. The results come from three notebooks (\code{LeadMan\_EDA\_Preprocessing.ipynb}, \code{LeadMan\_Modeling.ipynb}, \code{LeadMan\_Final\_Model.ipynb}). A few additional checks and four figures made for this report come from two short scripts, \code{report\_checks.py} and \code{report\_figures.py}, which use only the training and validation data.
 
 \section{Problem Statement}
 \textbf{Question.} At the moment a lead arrives, how likely is it to become a paying customer?
@@ -87,11 +88,11 @@ X Education is an online education company. Visitors reach its website through s
 % ---------------------------------------------------------------- 4
 \section{Data Cleaning and Preprocessing}\label{sec:prep}
 \subsection{Cleaning decisions}
-The full cleaning log (decisions D1--D15) is in the EDA report \cite{eda}; the decisions that matter most are summarised here. The structural checks below do not use the target and were done on the full table before the split; everything that uses the target was done on the training set only.
+The full cleaning log (decisions D1--D15) is in the EDA report \cite{eda}; the decisions that matter most are summarised here. The structural checks below do not use the target and were done on the full table before the split; every analysis that relates the inputs to the target was done on the training set only.
 
 \textbf{``Select'' means no answer.} An untouched drop-down in the web form is saved as the text \code{Select}. It looks like a category but means ``no answer''. After replacing it with a missing value, \code{How did you hear about X Education} is 78.5\% empty instead of 23.9\% (Figure~\ref{fig:missing}) and was dropped.
 
-\textbf{Duplicates, constant columns, labels.} There are no duplicated rows or IDs. Once the IDs are ignored, 1,281 rows repeat another row; they were kept as different leads that gave identical answers (312 of the 1,386 validation leads share all ten input values with a training lead). Two identifiers and 14 columns that carry almost no information were dropped: 13 whose dominant value covers at least 99\% of the answered rows (for example, \code{Do Not Call} has two ``Yes'' rows), and \code{Country}, which is 26.6\% missing and 95.8\% India among the rest, leaving only about 3\% of leads spread over 37 countries. The labels ``google''/``Google'' and ``youtubechannel''/``YouTube'' in \code{Lead Source} were merged.
+\textbf{Duplicates, constant columns, labels.} There are no duplicated rows or IDs. Once the IDs are ignored, 1,281 rows repeat another row; they were kept as different leads that gave identical answers (312 of the 1,386 validation leads share all ten input values with a training lead). Two identifiers and 14 columns that carry almost no information were dropped: 13 whose dominant value covers at least 99\% of the answered rows (for example, \code{Do Not Call} has two ``Yes'' rows), and \code{Country}, which is 26.6\% missing and 95.8\% India among the rest, leaving only about 3\% of leads spread over 37 countries. In \code{Lead Source}, the labels ``google'' (5 rows) and ``Google'' were merged, and ``youtubechannel'' (one row) was renamed ``YouTube''.
 
 \textbf{Outliers.} \code{TotalVisits} reaches 251 while its 99th percentile is 17. The 1.5$\times$IQR rule flags hundreds of rows, most of which look like plausible very active visitors, so no rows were deleted; numeric columns are capped at the 1st and 99th percentiles learned from the training data.
 
@@ -99,7 +100,7 @@ The full cleaning log (decisions D1--D15) is in the EDA report \cite{eda}; the d
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.62\textwidth]{fig01_missing_values.png}
+\includegraphics[width=0.56\textwidth]{fig01_missing_values.png}
 \caption{Missing values per column (full table). Orange is the part hidden behind the ``Select'' placeholder.}
 \label{fig:missing}
 \end{figure}
@@ -155,7 +156,7 @@ The EDA report \cite{eda} contains ten figures and the statistical tests; this s
 
 \textbf{Time on the website is the strongest numeric signal} (Figure~\ref{fig:eda}a). Converted leads spent a median of 823 seconds (about 14 minutes) on the site, non-converted leads 181 seconds (Mann--Whitney test \cite{mannwhitney}, $p = 5.0\times10^{-94}$, rank-biserial $r \approx 0.30$). The number of visits hardly differs ($r \approx 0.03$). A large group has a recorded time of zero: 93\% of zero-time Lead Add Form leads convert but only 24\% of zero-time API leads, so a zero means ``no recorded website use'' rather than ``not interested''. Tree-based models can learn this interaction by themselves; a linear model cannot without an explicit interaction term.
 
-\textbf{Correlation} (Figure~\ref{fig:eda}b). \code{TotalVisits} and \code{Page Views Per Visit} are strongly correlated (Spearman $\rho = 0.85$), and both correlate with time on the website ($\rho \approx 0.58$). Among the numeric and binary inputs only time on the website ($\rho = 0.26$) and \code{Do Not Email} ($\rho = -0.14$) relate to the target. Correlated inputs make individual logistic regression coefficients hard to interpret, so regularised logistic regression was used instead of dropping a column by hand; they also share importance in Section~\ref{sec:drivers}.
+\textbf{Correlation} (Figure~\ref{fig:eda}b). \code{TotalVisits} and \code{Page Views Per Visit} are strongly correlated (Spearman $\rho = 0.85$), and both correlate with time on the website ($\rho = 0.58$ and $0.57$). Among the numeric and binary inputs, time on the website ($\rho = 0.26$) and \code{Do Not Email} ($\rho = -0.14$) have the largest correlations with the target; the others are at most 0.04 in absolute value. Correlated inputs make individual logistic regression coefficients hard to interpret, so regularised logistic regression was used instead of dropping a column by hand; they also share importance in Section~\ref{sec:drivers}.
 
 \begin{figure}[!htbp]
 \centering
@@ -169,7 +170,7 @@ The EDA report \cite{eda} contains ten figures and the statistical tests; this s
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.84\textwidth]{fig23_conversion_origin_occupation.png}
+\includegraphics[width=0.76\textwidth]{fig23_conversion_origin_occupation.png}
 \caption{Conversion rate by lead origin and occupation (training set). Grey: occupation not answered.}
 \label{fig:cat}
 \end{figure}
@@ -182,7 +183,7 @@ The EDA report \cite{eda} contains ten figures and the statistical tests; this s
 
 \textbf{Evaluation.} Models were compared on the validation set with accuracy, precision, recall, F1 (at threshold 0.5) and ROC-AUC. Because a difference of a few thousandths can be noise, the best model was compared with the runner-up and with logistic regression on 5$\times$5 repeated stratified cross-validation, using the corrected resampled $t$-test \cite{nadeau,bouckaert}, which accounts for the overlap between training folds. The decision threshold was chosen on the validation set. The chosen model was then refitted on training plus validation data (7,854 rows) and evaluated once on the test set, with a 95\% percentile bootstrap interval (2,000 resamples of the test leads, model fixed) for ROC-AUC \cite{efron}. Permutation importance \cite{breiman} (20 shuffles per column) was computed for the random forest fitted on the training set and evaluated on the validation set.
 
-\textbf{Feature selection and dimensionality reduction.} Features were selected by data quality and by timing rather than by an automatic search. Two identifiers and 14 columns that carry almost no information were dropped (Section~\ref{sec:prep}), and the leakage rule removed seven company columns and \code{Last Activity}, which left 10 input columns. Permutation importance (Section~\ref{sec:drivers}) was used to interpret the final model, not to remove more columns. No dimensionality reduction such as PCA was applied: 47 features are few next to 6,468 training rows, most of them are one-hot columns, and keeping the original features keeps the model interpretable. PCA together with $k$-means segmentation is left as future work.
+\textbf{Feature selection and dimensionality reduction.} Features were selected by data quality and by timing rather than by an automatic search. Of the 36 columns other than the target, cleaning removed two identifiers, 14 columns that carry almost no information, \code{How did you hear about X Education} (78.5\% missing) and \code{Last Notable Activity} (a near copy of \code{Last Activity}) (Section~\ref{sec:prep}); the leakage rule then removed seven company columns and \code{Last Activity}, which left 10 input columns. Inside the pipeline, categories below 1\% of the training rows are grouped into one ``infrequent'' column, which keeps the one-hot encoding small. Permutation importance (Section~\ref{sec:drivers}) was used to interpret the final model, not to remove more columns; the two weakest inputs (\code{City} and \code{Free Interview Copy}) were kept, and removing them was not tested. No dimensionality reduction such as PCA was applied: 47 features are few next to 6,468 training rows, most of them are one-hot columns, and keeping the original columns allows the importance of each input to be reported by name. PCA together with $k$-means segmentation is left as future work.
 
 \textbf{Changes from the proposal.} Only L2-regularised logistic regression was tuned (L1 was not tried), the \code{no\_website\_visit} flag mentioned in the EDA report was not added, the score is used as a 0--1 ranking score rather than a 0--100 probability, and ROC-AUC became the single main metric because the business use is ranking; F1 is still reported.
 
@@ -205,7 +206,7 @@ SVM (RBF) & 12 & $C = 1$, $\gamma = 0.03$ & 0.863 & 0.871 & 0.008 \\
 \end{tabularx}
 \end{table}
 
-\textbf{Tools and AI use.} Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib}, joblib and Jupyter \cite{jupyter}. Generative AI assistants (ChatGPT, Gemini and Claude) were used for background research, help with code and wording, and illustrations in the presentation. All analysis decisions and results were reviewed and approved by the author, who is responsible for the content. The code, the notebooks and the run order are available at \url{https://github.com/aeg58/leadman-lead-scoring}.
+\textbf{Tools and AI use.} Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib}, joblib and Jupyter \cite{jupyter}. Generative AI assistants (Claude, ChatGPT and Gemini) were used for background research, generating and debugging code, drafting and editing text, independent reviews of the report and the notebooks, and the slides and illustrations of the presentation; the phases are listed in the separate reflection report. All analysis decisions and results were reviewed and approved by the author, who is responsible for the content. The code, the notebooks and the run order are available at \url{https://github.com/aeg58/leadman-lead-scoring}.
 
 % ---------------------------------------------------------------- 7
 \section{Results and Comparison}
@@ -236,7 +237,7 @@ Baseline: majority class & 0.615 & 0.000 & 0.000 & 0.000 & 0.500 & -- \\
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.64\textwidth]{fig22_model_comparison_final.png}
+\includegraphics[width=0.58\textwidth]{fig22_model_comparison_final.png}
 \caption{Validation ROC-AUC (blue dots) and cross-validated ROC-AUC with one standard deviation (grey) for the six tuned models; the dashed line is the untuned logistic regression on validation.}
 \label{fig:cmp}
 \end{figure}
@@ -265,7 +266,7 @@ In the notebook run, the first of the five repeats used exactly the five folds t
 \subsection{Overfitting, underfitting, training time and interpretability}
 \textbf{Overfitting.} The gap between training-fold and cross-validated ROC-AUC (Table~\ref{tab:tuning}) is below 0.01 for the four simpler models and 0.024--0.028 for the two ensembles. The ensembles fit the training data more closely but still have the best held-out scores, and the test result agrees with validation (Section~\ref{sec:test}), so the gap is moderate.
 
-\textbf{Underfitting.} Logistic regression, $k$-NN and the SVM reach a training ROC-AUC of only about 0.87, close to their cross-validated scores. They do not overfit, but they fit the data less well than the ensembles: a sign of bias, for example missing interactions such as zero website time combined with the lead origin.
+\textbf{Underfitting.} Logistic regression, $k$-NN and the SVM reach a training ROC-AUC of only about 0.87, close to their cross-validated scores. Their gaps are small, but they fit the data less well than the ensembles: a sign of bias, for example missing interactions such as zero website time combined with the lead origin.
 
 \textbf{Training time.} Fitting the final configurations on the 6,468 training leads (median of five runs on the author's laptop, \code{report\_checks.py}) took 0.04 s for logistic regression, 0.02 s for $k$-NN, 0.03 s for the decision tree, 0.35 s for random forest (trees built in parallel), 0.42 s for the SVM and 1.17 s for gradient boosting. Scoring the 1,386 validation leads took at most 0.16 s (SVM). All are small for a model that is retrained occasionally.
 
@@ -274,7 +275,7 @@ In the notebook run, the first of the five repeats used exactly the five folds t
 \textbf{Choice.} Random forest and gradient boosting cannot be separated with this data. Gradient boosting is nominally ahead on validation and is the less sensitive of the two to its hyperparameters (cross-validated ROC-AUC range across its grid 0.006, against 0.018 for random forest). Random forest was kept, as decided before the test set was opened, because it trains in parallel and either model is acceptable; switching after the test evaluation would have broken the rule that the test set is used once. Logistic regression would be easier to explain, but it ranks leads consistently worse (25 of 25 splits in every run).
 
 \subsection{Choosing the decision threshold}
-The default threshold of 0.5 has no business meaning. A lower threshold calls more leads and misses fewer buyers; a higher one wastes fewer calls. The threshold was chosen on the validation set (Table~\ref{tab:thr}, Figure~\ref{fig:thr}). At 0.30 the model has the highest F1 on the grid (0.761) and finds 85\% of the converted leads while calling 47.5\% of all leads. The leads added when moving from 0.35 to 0.30 convert at 48.9\% (43 of 88), above the 38.5\% average; those added below 0.30 convert at 36\% (9 of 25) and then 16.7\% (13 of 78). The band just below 0.30 is small, so 0.25 and 0.30 are practically equivalent, while below 0.25 the drop is clear. This is a heuristic: with a known call cost and sale value, or a fixed number of calls per day, the threshold should be derived from those instead. The threshold was chosen on the scores of the model trained on the training set and applied unchanged to the refitted model; on validation the mean score (0.383) matches the conversion rate (0.385), so the scale of the scores is stable.
+The default threshold of 0.5 has no business meaning. A lower threshold calls more leads and misses fewer buyers; a higher one wastes fewer calls. The threshold was chosen on the validation set (Table~\ref{tab:thr}, Figure~\ref{fig:thr}). At 0.30 the model has the highest F1 on the grid (0.761) and finds 85\% of the converted leads while calling 47.5\% of all leads. The leads added when moving from 0.35 to 0.30 convert at 48.9\% (43 of 88), above the 38.5\% average; those added below 0.30 convert at 36\% (9 of 25) and then 16.7\% (13 of 78). The band just below 0.30 is small, so 0.25 and 0.30 give almost the same F1 (0.760 against 0.761), while below 0.25 the drop is clear. This is a heuristic: with a known call cost and sale value, or a fixed number of calls per day, the threshold should be derived from those instead. The threshold was chosen on the scores of the model trained on the training set and applied unchanged to the refitted model. On validation, the mean score of the training-set model (0.383) matches the conversion rate (0.385); whether the refitted model's scores have exactly the same scale was not checked.
 
 \begin{table}[!htbp]
 \centering
@@ -299,13 +300,13 @@ Threshold & Leads called & Precision & Recall & F1 \\
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.54\textwidth]{fig18b_threshold_choice.png}
+\includegraphics[width=0.48\textwidth]{fig18b_threshold_choice.png}
 \caption{Recall, precision and share of leads called against the threshold (validation set).}
 \label{fig:thr}
 \end{figure}
 
 \subsection{Final result on the test set}\label{sec:test}
-With all decisions fixed, random forest was refitted on the training and validation data and scored once on the 1,386 test leads (Table~\ref{tab:test}, Figure~\ref{fig:test}). The test ROC-AUC of 0.870 (95\% bootstrap interval 0.850--0.889) is close to the validation value of 0.871, and recall and precision at 0.30 are also close (0.841 and 0.674 against 0.850 and 0.689), so the validation estimates held on unseen leads from the same export. At threshold 0.30 the team calls 48.1\% of the leads and reaches 84.1\% of the converted leads (449 of 534); 67 of every 100 calls reach a converted lead, against 38.5 when calling in random order. Calling only the top 20\% of leads already reaches 45.3\% of them. The average precision is 0.823 and the Brier score 0.138.
+With all decisions fixed, random forest was refitted on the training and validation data and scored once on the 1,386 test leads (Table~\ref{tab:test}, Figure~\ref{fig:test}). The test ROC-AUC of 0.870 (95\% bootstrap interval 0.850--0.889) is close to the validation value of 0.871, and recall and precision at 0.30 are also close (0.841 and 0.674 against 0.850 and 0.689), so the validation estimates held on unseen leads from the same export. At threshold 0.30 the team calls 48.1\% of the leads and reaches 84.1\% of the converted leads (449 of 534); 67 of every 100 calls reach a converted lead, against 38.5 when calling in random order. Calling only the top 20\% of leads already reaches 45.3\% of the converted leads. The average precision is 0.823 and the Brier score 0.138.
 
 \begin{table}[!htbp]
 \centering
@@ -323,10 +324,10 @@ Test, 0.50 (reference) & 0.807 & 0.779 & 0.699 & 0.736 & 0.870 & 34.6\% \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
 \centering
-\begin{subfigure}{0.36\textwidth}\includegraphics[width=\linewidth]{fig20_test_confusion_matrix.png}\caption{Confusion matrix at threshold 0.30: 635 true negatives, 217 false positives, 85 false negatives, 449 true positives.}\end{subfigure}\hfill
-\begin{subfigure}{0.44\textwidth}\includegraphics[width=\linewidth]{fig21_cumulative_gains_test.png}\caption{Cumulative gains against random calling.}\end{subfigure}
+\begin{subfigure}{0.32\textwidth}\includegraphics[width=\linewidth]{fig20_test_confusion_matrix.png}\caption{Confusion matrix at threshold 0.30: 635 true negatives, 217 false positives, 85 false negatives, 449 true positives.}\end{subfigure}\hfill
+\begin{subfigure}{0.39\textwidth}\includegraphics[width=\linewidth]{fig21_cumulative_gains_test.png}\caption{Cumulative gains against random calling.}\end{subfigure}
 \caption{Final model on the test set.}
 \label{fig:test}
 \end{figure}
@@ -336,9 +337,9 @@ Accuracy at threshold 0.30 (0.782) is lower than at 0.5 (0.807) because the lowe
 \subsection{What drives the score}\label{sec:drivers}
 Permutation importance shuffles one input column at a time on the validation set and measures the drop in ROC-AUC (Figure~\ref{fig:perm}). Time on the website is by far the most important input (drop 0.166), followed by occupation (0.081) and lead origin (0.033); every other column causes a drop below 0.01. Correlated inputs share their importance: visits and pages per visit ($\rho = 0.85$), and lead source, which overlaps with lead origin, look weak on their own partly for this reason. The drivers agree with the exploratory analysis, which makes the model easier to trust, but they also show how much the model depends on the website totals whose timing cannot be verified.
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.58\textwidth]{fig19b_permutation_importance.png}
+\includegraphics[width=0.44\textwidth]{fig19b_permutation_importance.png}
 \caption{Permutation importance of the random forest (final configuration, fitted on the training set) on the validation set; error bars show one standard deviation over 20 shuffles.}
 \label{fig:perm}
 \end{figure}
@@ -359,16 +360,16 @@ Permutation importance shuffles one input column at a time on the validation set
 \textbf{Ethical considerations.}
 \begin{itemize}
 \item \emph{Privacy:} the data contains no names or contact details, and the identifiers were dropped. If the model is applied to real CRM data, personal fields must be removed in the same way.
-\item \emph{Bias:} occupation is the second most important input, and leads who skip the occupation field are treated differently. On validation, the model finds 74\% of the converted leads among those who skipped the field (418 leads), against 84\% among unemployed leads (833). The score should only decide the order of calls, never exclude a lead, and such group results should be monitored.
+\item \emph{Bias:} occupation is the second most important input, and leads who skip the occupation field are treated differently. On validation at threshold 0.30, the model finds 74\% of the converted leads among those who skipped the field (418 leads), against 84\% among unemployed leads (833). The score should only decide the order of calls, never exclude a lead, and such group results should be monitored.
 \item \emph{Consent:} leads who opted out of calls or e-mails should be removed before ranking, not scored.
 \end{itemize}
 
 \textbf{Future work.} Record features with timestamps and re-evaluate; calibrate the scores and set the threshold from call costs or capacity; compare the full tuning procedures with nested cross-validation; segment leads with $k$-means and PCA, as outlined in the first project presentation (7 October) but not carried out; and connect the score to the LeadMan CRM.
 
 % ---------------------------------------------------------------- refs
-{\small
+{\footnotesize
 \begin{thebibliography}{99}
-\setlength{\itemsep}{1pt}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \addcontentsline{toc}{section}{References}
 \bibitem{dataset} Chatterjee, A. (2020). \emph{Lead Scoring Dataset} [Data set]. Kaggle. \url{https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset}
 \bibitem{eda} Gedik, A. E. (2026). \emph{LeadMan: Dataset Selection, Exploratory Data Analysis and Preprocessing} [Course report, SEN22325E]. Fatih Sultan Mehmet Vakıf University.
