@@ -31,7 +31,7 @@
 \vspace{0.6cm}
 {\LARGE Predicting Lead Conversion with Machine Learning\par}
 \vspace{0.4cm}
-{\large Final Project Report (draft for review)\par}
+{\large Final Project Report\par}
 \vspace{2.6cm}
 {\large Course: SEN22325E Learning from Data\par}
 {\large Instructor: Assist. Prof. Belaynesh Chekol\par}
@@ -182,6 +182,8 @@ The EDA report \cite{eda} contains ten figures and the statistical tests; this s
 
 \textbf{Evaluation.} Models were compared on the validation set with accuracy, precision, recall, F1 (at threshold 0.5) and ROC-AUC. Because a difference of a few thousandths can be noise, the best model was compared with the runner-up and with logistic regression on 5$\times$5 repeated stratified cross-validation, using the corrected resampled $t$-test \cite{nadeau,bouckaert}, which accounts for the overlap between training folds. The decision threshold was chosen on the validation set. The chosen model was then refitted on training plus validation data (7,854 rows) and evaluated once on the test set, with a 95\% percentile bootstrap interval (2,000 resamples of the test leads, model fixed) for ROC-AUC \cite{efron}. Permutation importance \cite{breiman} (20 shuffles per column) was computed for the random forest fitted on the training set and evaluated on the validation set.
 
+\textbf{Feature selection and dimensionality reduction.} Features were selected by data quality and by timing rather than by an automatic search. Two identifiers and 14 columns that carry almost no information were dropped (Section~\ref{sec:prep}), and the leakage rule removed seven company columns and \code{Last Activity}, which left 10 input columns. Permutation importance (Section~\ref{sec:drivers}) was used to interpret the final model, not to remove more columns. No dimensionality reduction such as PCA was applied: 47 features are few next to 6,468 training rows, most of them are one-hot columns, and keeping the original features keeps the model interpretable. PCA together with $k$-means segmentation is left as future work.
+
 \textbf{Changes from the proposal.} Only L2-regularised logistic regression was tuned (L1 was not tried), the \code{no\_website\_visit} flag mentioned in the EDA report was not added, the score is used as a 0--1 ranking score rather than a 0--100 probability, and ROC-AUC became the single main metric because the business use is ranking; F1 is still reported.
 
 \begin{table}[!htbp]
@@ -203,7 +205,7 @@ SVM (RBF) & 12 & $C = 1$, $\gamma = 0.03$ & 0.863 & 0.871 & 0.008 \\
 \end{tabularx}
 \end{table}
 
-\textbf{Tools and AI use.} Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib}, joblib and Jupyter \cite{jupyter}. Generative AI assistants (ChatGPT, Gemini and Claude) were used for background research, help with code and wording, and illustrations in the presentation. All analysis decisions and results were reviewed and approved by the author, who is responsible for the content.
+\textbf{Tools and AI use.} Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib}, joblib and Jupyter \cite{jupyter}. Generative AI assistants (ChatGPT, Gemini and Claude) were used for background research, help with code and wording, and illustrations in the presentation. All analysis decisions and results were reviewed and approved by the author, who is responsible for the content. The code, the notebooks and the run order are available at \url{https://github.com/aeg58/leadman-lead-scoring}.
 
 % ---------------------------------------------------------------- 7
 \section{Results and Comparison}

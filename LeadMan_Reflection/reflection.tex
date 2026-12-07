@@ -1,0 +1,90 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- cover
+\begin{titlepage}
+\centering
+{\large Fatih Sultan Mehmet Vakıf University\par}
+{\normalsize Faculty of Engineering -- Software Engineering (English)\par}
+\vspace{3.5cm}
+{\Huge\bfseries LeadMan\par}
+\vspace{0.6cm}
+{\LARGE Individual Reflection Report\par}
+\vspace{2.8cm}
+{\large Course: SEN22325E Learning from Data\par}
+{\large Instructor: Assist. Prof. Belaynesh Chekol\par}
+{\large Fall 2026\par}
+\vspace{2.4cm}
+{\large\bfseries Ali Erdem Gedik\par}
+{\large Student number: 2321051008\par}
+\vspace{0.4cm}
+{\large Role in the project: sole member (individual project);\par}
+{\large responsible for every phase, from dataset selection to the final presentation\par}
+\vfill
+{\large December 2026\par}
+\end{titlepage}
+
+\section{The project in short}
+LeadMan ranks the leads of an online education company so that the sales team can call the most promising ones first. I used the public X~Education lead scoring dataset (9,240 leads), removed the columns that leak the outcome, compared six classifiers and chose a random forest with a decision threshold of 0.30. On the test set, used once at the end, the model reached a ROC-AUC of 0.870 and found 84\% of the buyers while calling 48\% of the leads. The code is at \url{https://github.com/aeg58/leadman-lead-scoring}.
+
+\section{What I learned}
+\begin{itemize}
+\item \textbf{A very good score is a warning, not a success.} With the sales team's own notes (\code{Tags}, \code{Lead Quality}) a simple model reached a ROC-AUC of 0.972. These columns are written after the first call, so the model was reading the answer. Removing them, and \code{Last Activity}, lowered the score but made it honest. I learned to ask for every column \emph{when} it is known, not only \emph{how useful} it is.
+\item \textbf{The test set has to stay closed.} I split the data once into training, validation and test sets, made every choice with cross-validation and the validation set, and opened the test set only once. Because of this, the test result (0.870) can be trusted, and it agreed with validation (0.871).
+\item \textbf{Preprocessing belongs inside the pipeline.} Imputation, outlier caps, encoding and scaling are fitted on the training folds only. Before this project I would have cleaned the whole table first, which leaks information from the validation and test rows.
+\item \textbf{``Best'' must be tested.} Random forest and gradient boosting had the same validation ROC-AUC to three decimals, and the corrected resampled $t$-test found no significant difference. I learned that a small difference in a table is not a result, and that it is better to say ``they are tied'' than to invent a reason for a winner.
+\item \textbf{A threshold is a business decision.} At 0.5 the model misses many buyers. Lowering the threshold to 0.30 means more calls but finds 84\% of the buyers. ROC-AUC measures the ranking; the threshold decides how the ranking is used.
+\item \textbf{Results should be reproducible.} At the end I ran every notebook again in a new environment, in a fixed order, and the final numbers came out the same. Fixed random seeds, a clear folder structure and a requirements file made this possible.
+\end{itemize}
+
+\section{Use of AI tools}
+I used three generative AI assistants: \textbf{Claude} (Anthropic, mainly through Claude Code), \textbf{ChatGPT} (OpenAI) and \textbf{Gemini} (Google). Table~\ref{tab:ai} lists the phases where they were used. All results in the report come from code that was run on the data; no number was taken from an AI answer.
+
+\begin{table}[h]
+\centering
+\caption{Where AI tools were used.}
+\label{tab:ai}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Phase & Tool & How it was used \\
+\midrule
+Proposal and dataset research & Claude, ChatGPT & background reading on lead scoring and on the dataset, checking the dataset source and license \\
+EDA and preprocessing & Claude & help with writing and debugging the pandas and scikit-learn code, and with the wording of the EDA report \\
+Modelling and evaluation & Claude & help with the code for the pipeline, grid search, the statistical test, the threshold analysis and the figures \\
+Report & Claude & help with the LaTeX layout and the English wording \\
+Review & Claude, ChatGPT, Gemini & each assistant reviewed the draft report and the notebooks separately; I checked every comment against the code and the outputs before changing anything \\
+Presentation & Claude, ChatGPT, Gemini & slide layout and speaker notes (Claude); illustrations generated with ChatGPT and Gemini \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{What I learned about using AI.} The assistants made the work faster, but they also made mistakes that sounded confident. For example, one draft claimed that random forest is less sensitive to its hyperparameters than gradient boosting; the grid search results showed the opposite, and the sentence was corrected. The independent reviews also disagreed with each other in places, and some of their comments were wrong. The main lesson for me is that an AI answer is a suggestion to be checked, and that I am responsible for every decision and every number in the project.
+
+\section{Major findings}
+\begin{enumerate}
+\item \textbf{Data leakage was the biggest risk.} Columns filled in by the sales team after contact raised the validation ROC-AUC from 0.859 to 0.972; they were removed.
+\item \textbf{\code{Last Activity} was removed as well.} It often records the company's own actions (for example ``SMS Sent''); removing it lowered the cross-validated ROC-AUC of random forest from 0.907 to 0.880.
+\item \textbf{The two ensembles were tied.} Random forest was kept because it had been chosen before the test set was opened; gradient boosting would have been an equally good choice.
+\item \textbf{Final result.} Test ROC-AUC 0.870 (95\% bootstrap interval 0.850--0.889); with threshold 0.30, calling 48\% of the leads reaches 84\% of the buyers.
+\item \textbf{What drives the score.} Time spent on the website is by far the strongest input, followed by occupation and lead origin.
+\item \textbf{Limits.} The data has no timestamps, so it cannot be proven that the website totals were recorded before the first contact. The model also finds fewer buyers among leads who skip the occupation field (74\% against 84\% for unemployed leads), so it should decide the order of calls, never exclude a lead.
+\end{enumerate}
+
+\section{What I would do differently}
+I would start the leakage audit on the first day instead of after the first models, ask for data with timestamps, and set the decision threshold from the real cost of a call rather than from the validation F1 score.
+
+\end{document}

@@ -21,7 +21,7 @@ list reaches about 84% of the buyers.
 The main finding is about **data leakage**: with the columns the sales team fills in after
 talking to a lead (`Tags`, `Lead Quality`), logistic regression jumps from 0.859 to 0.972
 on validation. These columns, and `Last Activity`, are left out of the final model.
-Details are in the report (`LeadMan_Report/LeadMan_Report_Draft.pdf`).
+Details are in the report (`LeadMan_Report/LeadMan_Report.pdf`).
 
 ## Folder structure
 
@@ -42,6 +42,7 @@ LeadMan_Report/           3. final report
   report_checks.py        extra checks used in the report (train/validation only)
   report_figures.py       report figures not produced by the notebooks
   checks/                 CSV output of report_checks.py
+LeadMan_Reflection/       individual reflection report (LaTeX source and PDF)
 ```
 
 ## How to run
