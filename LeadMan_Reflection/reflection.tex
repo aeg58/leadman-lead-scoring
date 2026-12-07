@@ -33,29 +33,29 @@
 {\large\bfseries Ali Erdem Gedik\par}
 {\large Student number: 2321051008\par}
 \vspace{0.4cm}
-{\large Role in the project: sole member (individual project);\par}
-{\large responsible for every phase, from dataset selection to the final presentation\par}
+{\large Role in the project: sole member (individual project)\par}
+{\large Responsible for every phase, from the proposal to the final presentation\par}
 \vfill
 {\large December 2026\par}
 \end{titlepage}
 
 \section{The project in short}
-LeadMan ranks the leads of an online education company so that the sales team can call the most promising ones first. I used the public X~Education lead scoring dataset (9,240 leads), removed the columns that leak the outcome, compared six classifiers and chose a random forest with a decision threshold of 0.30. On the test set, used once at the end, the model reached a ROC-AUC of 0.870 and found 84\% of the buyers while calling 48\% of the leads. The code is at \url{https://github.com/aeg58/leadman-lead-scoring}.
+I chose the topic and the dataset myself. I work part-time at Black Wool, where we have a CRM product called LeadMan (\url{https://leadman.app}). That gave me a practical question for the project: which new leads should a sales team call first? For the course I used the public X Education lead scoring dataset (9,240 leads). I removed the company-added columns and \code{Last Activity} because they can leak the outcome, compared six classifiers and kept a random forest with a decision threshold of 0.30. On the held-out test set it reached a ROC-AUC of 0.870, and at the 0.30 cut-off it flagged 48\% of the leads for an early call, including 84\% of those who later converted. The code is at \url{https://github.com/aeg58/leadman-lead-scoring}.
 
 \section{What I learned}
 \begin{itemize}
-\item \textbf{A very good score is a warning, not a success.} With the sales team's own notes (\code{Tags}, \code{Lead Quality}) a default logistic regression reached a validation ROC-AUC of 0.972, against 0.859 without them. The sales team fills in these columns after it starts working on a lead, so the model was partly reading the outcome. Removing them, and \code{Last Activity}, lowered the score but gave a more realistic estimate for a new lead. I learned to ask for every column \emph{when} it is known, not only \emph{how useful} it is.
-\item \textbf{The test set has to stay closed.} I split the data once into training, validation and test sets, made every choice with cross-validation and the validation set, and scored the test set only once, after the model and the threshold were fixed. The test result (0.870) agreed with validation (0.871).
-\item \textbf{Preprocessing belongs inside the pipeline.} Fixed recoding, such as turning the placeholder \code{Select} into a missing value, can be done before the split. Anything that is learned from the data (medians, outlier caps, categories, scaling) has to be fitted on the training folds only; otherwise information from the validation and test rows leaks into training.
-\item \textbf{``Best'' must be tested.} Random forest and gradient boosting had the same validation ROC-AUC (0.871), and the corrected resampled $t$-test found no significant difference ($p = 0.615$). I learned that a small difference in a table is not a result, and that it is better to say that the data cannot separate two models than to invent a reason for a winner.
-\item \textbf{A threshold is a business decision.} At 0.5 the model misses many buyers. Lowering the threshold to 0.30 means more calls but finds 84\% of the buyers. ROC-AUC measures the ranking; the threshold decides how the ranking is used.
-\item \textbf{Results should be reproducible.} At the end every notebook was run again in a new environment, in a fixed order: the final results came out the same, and only the timings and a few first-round numbers (by at most 0.001) changed.
-\item \textbf{Models I train myself are easy to fool, and training them is complex.} Working with models trained locally on my own laptop showed me how easily they go wrong: they can \emph{cheat} by using a column that already contains the answer, \emph{memorise} the training data instead of learning a pattern (overfitting), and still give confident scores that are not reliable. Training was not one step but a chain of cleaning, splitting, tuning, comparing and choosing a threshold, and a mistake in any link changes the result.
-\item \textbf{Small models and large language models do different jobs.} Comparing them by use case and efficiency, a model trained on one table is fast, cheap and can be checked number by number, but it does only one task; a large language model is general and helped me with code and writing, but it can also make things up and cannot be measured in the same way. Comparing six algorithms also taught me what each one does: logistic regression is easy to explain, $k$-NN depends on distances between leads, a decision tree learns simple rules, and the ensembles combine many trees to rank better.
+\item \textbf{Too-good scores.} The moment that surprised me most was in the first modelling round. The best $k$-NN setting had a training ROC-AUC of 0.998 but a cross-validated ROC-AUC of only 0.891, no better than the other models. I only understood later that, with distance weighting, it had simply memorised the training data. Leakage was a different problem with the same warning sign: on the final feature set, adding back the sales team's own notes (\code{Tags}, \code{Lead Quality}) raised a default logistic regression from 0.859 to 0.972 validation ROC-AUC, because those notes are written after the team starts working on a lead. Now, when I see a very high score, I first ask what the model can see that it should not.
+\item \textbf{Comparing two close models.} I got stuck at the end of the comparison. Random forest and gradient boosting gave almost the same validation ROC-AUC (0.871 each), and I had expected a clear winner. The corrected resampled $t$-test found no significant difference between the two tuned models ($p = 0.615$). This made me more careful about calling one model better because of a small gap in a table.
+\item \textbf{Keeping the test set closed.} I tuned the models with cross-validation and used the validation set to compare them and choose the threshold. Only after these choices were fixed was the random forest refitted on the training and validation data and scored once on the test set. The test ROC-AUC (0.870) was close to validation (0.871), which made me trust the process.
+\item \textbf{Preprocessing inside the pipeline.} Simple recoding, such as turning the placeholder \code{Select} into a missing value, can be done before the split. Anything learned from the data (medians, outlier caps, categories, scaling) must be fitted on the training folds only; otherwise the validation and test rows leak into training.
+\item \textbf{Choosing the threshold.} On the test set, lowering the cut-off from 0.50 to 0.30 raised the share of buyers found from about 70\% to 84\%, while the share of leads flagged for an early call rose from about 35\% to 48\%. ROC-AUC tells me how well the model ranks the leads; the threshold decides how much of the list to call first.
+\item \textbf{How the steps connect.} Cleaning, splitting, tuning, comparing and choosing the threshold depend on each other. When I dropped \code{Last Activity}, every model had to be tuned and compared again before the threshold could be chosen. At the end, Claude Code ran all notebooks and scripts again in a new environment, and the final metrics were the same.
+\item \textbf{My model and an AI assistant are different tools.} The model I trained does one job, ranking leads, and I can check every number it produces against the data. The AI assistants helped with code and writing, but they sometimes made things up, and I could not test them the way I tested my model.
+\item \textbf{The algorithms behave differently.} Logistic regression was the easiest to explain, $k$-NN depends on distances between leads, a decision tree learns simple rules, and the SVM and the two tree ensembles can draw more complex boundaries. On this dataset the two ensembles ranked the leads best.
 \end{itemize}
 
 \section{Use of AI tools}
-I used three generative AI assistants: \textbf{Claude} (Anthropic, mainly through Claude Code), \textbf{ChatGPT} (OpenAI) and \textbf{Gemini} (Google). Table~\ref{tab:ai} lists the phases where they were used. All results in the report come from code that was run on the data; no number was taken from an AI answer.
+I used three generative AI assistants: \textbf{Claude} (Anthropic, mainly through Claude Code), \textbf{ChatGPT} (OpenAI) and \textbf{Gemini} (Google). I chose the topic and the dataset and made the final decisions about the features, the model and the threshold. The assistants wrote and debugged much of the code, suggested some of the methods and helped with the writing; Table~\ref{tab:ai} lists the phases. Every model score and analysis result in the report comes from the notebooks and scripts, not from an AI answer.
 
 \begin{table}[H]
 \centering
@@ -66,30 +66,32 @@ I used three generative AI assistants: \textbf{Claude} (Anthropic, mainly throug
 \toprule
 Phase & Tool & How it was used \\
 \midrule
-Proposal and dataset research & Claude, ChatGPT & background reading on lead scoring and on the dataset, checking the dataset source and license \\
+Proposal and dataset research & Claude & background reading; checking the dataset source and the licence listed on Kaggle (``Unknown''). The topic and the dataset were my choice \\
 EDA and preprocessing & Claude & generating and debugging the pandas and scikit-learn code; drafting and editing the text of the EDA report \\
-Modelling and evaluation & Claude & generating and debugging the code for the pipeline, grid search, the statistical test, the threshold analysis and the figures \\
-Final report & Claude & drafting and editing the text, LaTeX layout \\
-Review & Claude, ChatGPT, Gemini & each assistant reviewed the report and the notebooks separately, and ChatGPT and Gemini also reviewed this reflection; every comment was checked against the code and the outputs before anything was changed, and several comments were rejected \\
+Modelling and evaluation & Claude & generating, debugging and running the code for the pipeline, grid search, the statistical test, the threshold analysis and the figures \\
+Final report & Claude & drafting and editing the report and formatting it in LaTeX \\
+Review & Claude, ChatGPT, Gemini & each assistant reviewed the report, the notebooks and this reflection separately; their comments were checked against the code and the outputs, and several were rejected \\
 Presentation & Claude, ChatGPT, Gemini & slide layout and speaker notes (Claude); illustrations generated with ChatGPT and Gemini \\
-This reflection & Claude & first draft based on the project files; I revised and approved the final text \\
+This reflection & Claude & turning my notes and answers into English text and checking the numbers against the project \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{What I learned about using AI.} The assistants made the work faster, but they also made mistakes that sounded confident. For example, one draft claimed that random forest is less sensitive to its hyperparameters than gradient boosting; the grid search results showed the opposite, and the sentence was corrected. The independent reviews also disagreed with each other in places, and some of their comments were wrong. The main lesson for me is that an AI answer is a suggestion to be checked, and that I am responsible for every decision and every number in the project.
+\textbf{What I learned about using AI.} The assistants saved me time, but they sometimes made mistakes and stated them confidently. One draft said that random forest was less sensitive to its settings than gradient boosting; a check of the settings actually tried showed that the cross-validated scores varied more for random forest, so the sentence was changed. The reviews also disagreed with each other in places, and some of their comments were wrong. I now treat an AI answer as a suggestion that I have to check. The decisions and the numbers in the project are my responsibility.
 
 \section{Major findings}
 \begin{enumerate}
-\item \textbf{Data leakage was the biggest risk.} Columns filled in by the sales team raised the validation ROC-AUC of a default logistic regression from 0.859 to 0.972; they were removed.
-\item \textbf{\code{Last Activity} was removed as well.} It often records the company's own actions (for example ``SMS Sent''); removing it lowered the cross-validated ROC-AUC of the tuned random forest from 0.907 to 0.880.
-\item \textbf{The two ensembles could not be separated.} The difference was not significant ($p = 0.615$). Random forest was kept because it trains faster (0.35~s against 1.17~s) and had been chosen before the test set was scored; gradient boosting would have been an equally defensible choice.
-\item \textbf{Final result.} Test ROC-AUC 0.870 (95\% bootstrap interval 0.850--0.889); with threshold 0.30, calling 48\% of the leads reaches 84\% of the buyers.
-\item \textbf{What drives the score.} Time spent on the website is by far the strongest input, followed by occupation and lead origin.
-\item \textbf{Limits.} The data has no timestamps, so it cannot be proven that the website totals were recorded before the first contact. At threshold 0.30 the validation recall was 74\% for leads who skipped the occupation field (418 leads) against 84\% for unemployed leads (833), so the score should decide the order of calls, never exclude a lead.
+\item \textbf{Data leakage was the biggest risk.} On the final feature set, adding back two sales-team columns (\code{Tags} and \code{Lead Quality}) raised the validation ROC-AUC of a default logistic regression from 0.859 to 0.972. All seven company-added columns were removed.
+\item \textbf{\code{Last Activity} was removed as well.} It often records the company's own actions, such as sending an SMS. After tuning each version separately, the random forest scored 0.907 in cross-validation with the column and 0.880 without it.
+\item \textbf{The two ensembles could not be separated.} Gradient boosting was nominally ahead on validation, but the difference was not significant. I kept random forest because it trains in parallel and a little faster (0.35~s against 1.17~s, both small), and because I had chosen it before the test set was scored; switching afterwards would have broken the rule that the test set is used once. Gradient boosting would have been an equally defensible choice.
+\item \textbf{Final result.} On the held-out test set, ROC-AUC was 0.870 (95\% bootstrap interval 0.850--0.889). The 0.30 cut-off flagged 666 of 1,386 leads, including 449 of the 534 who later converted.
+\item \textbf{What drives the score.} On validation, shuffling the time spent on the website caused by far the largest drop in ROC-AUC, followed by occupation and lead origin.
+\item \textbf{Limitations.} The data has no timestamps, so it cannot be shown that the website totals contain only activity from before the first contact; the result is a retrospective estimate on one data export. At 0.30, the validation recall was 74\% for leads with no recorded occupation (418 leads in the group) and 84\% for unemployed leads (833), so the score should decide the order of calls, never exclude a lead.
 \end{enumerate}
 
-\section{What I would do differently}
-The sales columns were removed already in the EDA, but \code{Last Activity} stayed in the first modelling round. Next time I would question the timing of every column during the EDA, ask for data with timestamps, and set the threshold from the real cost of a call rather than from the validation F1 score. Working alone on a project planned for a group, I also had to choose what to leave out: I spent the time on the leakage tests, the statistical comparison and the threshold, and the $k$-means and PCA segmentation planned in the first presentation was not carried out.
+\section{What I would do differently, and what comes next}
+I removed the sales columns during the EDA and already flagged \code{Last Activity} there, but I kept it in the first modelling round until I could test it. Next time I would question the timing of every column, including the website totals, during the EDA, ask for data with timestamps, and set the threshold from the real cost of a call rather than from the validation F1 score. Working alone on a course project that is usually done in groups, I also had to narrow the scope: the $k$-means segmentation and PCA I had outlined in my first presentation were left for future work.
+
+I will use this at Black Wool. LeadMan is a real product there, so the next step is to try the same approach on real CRM data, recorded at the moment each lead arrives, before any score is shown to a sales team.
 
 \end{document}
